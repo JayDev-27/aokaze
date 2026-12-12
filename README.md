@@ -1,96 +1,87 @@
-# Aokaze · The Wind Isles
+<div align="center">
+  <a href="https://aokaze.brawlverse-rooms.workers.dev/"><img src="assets/logo.svg" width="92" alt="Aokaze winged star"></a>
+  <h1>Aokaze · The Wind Isles</h1>
+  <p><strong>Climb a waterfall, dive beneath a shrine bridge and fly alongside two dragons.</strong></p>
+  <p>
+    <a href="https://aokaze.brawlverse-rooms.workers.dev/"><img src="https://img.shields.io/badge/PLAY%20NOW-Cloudflare-147d83?style=flat-square" alt="Play now on Cloudflare"></a>
+    <img src="https://img.shields.io/badge/Three.js-WebGL%202-147d83?style=flat-square" alt="Three.js and WebGL 2">
+    <img src="https://img.shields.io/badge/Desktop-Touch-147d83?style=flat-square" alt="Desktop and touch controls">
+  </p>
+  <p>
+    <a href="https://aokaze.brawlverse-rooms.workers.dev/"><strong>Play in your browser ↗</strong></a> ·
+    <a href="GUIDE.md">Player guide</a> ·
+    <a href="#run-locally">Run locally</a> ·
+    <a href="trailer/README.md">Making the trailer</a>
+  </p>
+  <a href="https://aokaze.brawlverse-rooms.workers.dev/"><img src="assets/flight.gif" width="690" alt="Ren glides toward Sky Palace at dusk as Vermilion circles the pagoda"></a>
+</div>
 
-Open **Aokaze.html** directly in a browser with WebGL 2 and hardware acceleration. The standalone game includes Three.js, the models, the sky, the portrait, and synthesized audio. It makes no network requests.
+## Your first flight
 
-Explore the lake and shrine town as Yuna or Ren. The east road goes up through Cedar Pass. Turn around at the start and follow the trail south for Lotus Vale and its pond. Press M or tap the minimap to travel to the surrounding mountains. Enter the buildings through the open south-facing doors between the lanterns. A shrine is just east of the starting trail. Collect the five gold wind sigils in any order, then go through the north gate. After the flight to the Sky Palace, explore the six smaller islands and collect their sky sigils. Quest progress saves in browser storage when available. The starting position resets on reload.
+Start on the shrine trail as **Yuna** or **Ren**. Collect five gold wind sigils in any order, then pass through the north gate. Your first flight takes you to the Sky Palace. From there, six more sigils are scattered across the floating islands.
+
+- **Follow the dragons.** Press **G** to visit Vermilion and Azure at any point. Both guardians are friendly.
+- **Look upstairs.** Explore 44 buildings and find five folded cranes to unlock a secret dance.
+- **Chase the seasons.** Cross the lake on foot when it freezes, then return on a clear day to swim through the reef.
+- **Take the long way up.** Hold **Space** beside any of the nine waterfalls to climb to its source before you unlock flight.
+
+## A travel album
+
+<table>
+  <tr>
+    <td width="50%"><img src="assets/shrine-trail.jpg" width="100%" alt="Yuna on the sunflower-lined path to the red shrine gate"><br><strong>Shrine Trail</strong> · Follow the gold sigils to the bridge.</td>
+    <td width="50%"><img src="assets/vermilion.jpg" width="100%" alt="The red dragon Vermilion flies past the palace roof"><br><strong>Dragon Court</strong> · Watch the guardians circle the tower.</td>
+  </tr>
+  <tr>
+    <td><img src="assets/cherry-grove.jpg" width="100%" alt="The fountain under the old cherry tree beside a red chest"><br><strong>Cherry Grove</strong> · Find three charms to wake the lanterns.</td>
+    <td><img src="assets/sunken-garden.jpg" width="100%" alt="Yuna swims through coral, kelp and a school of reef fish"><br><strong>Sunken Garden</strong> · Look for turtles near the wreck.</td>
+  </tr>
+</table>
+
+## Controls
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
-| Dive while swimming | Q to descend, Space to surface | Dive to descend, jump to surface |
-| Climb a waterfall | Hold Space beside the falling water | Hold the jump arrow |
-| Open a chest | E when close | Tap Open chest |
-| Visit the guardians, land early or return | G | Tap the quest button, then Land at palace or Return from palace |
-| Switch between Yuna and Ren | C | Tap the portrait |
-| Move | WASD | Left stick |
-| Sprint | Hold Shift | Hold wind button |
-| Look around | Hold right or left mouse and drag, or use the arrow keys | Drag |
-| Fullscreen | V or the fullscreen icon | Fullscreen icon where supported |
-| Free look | Pause → Camera, then click the scene. Hold Alt or Option to show the cursor | Drag |
-| Zoom | Scroll | Pinch |
-| Jump | Space | Up arrow button |
-| Glide | Jump again in midair | Jump again in midair |
-| Ascend after unlocking free flight | Hold Space while flying | Hold jump |
-| Descend after unlocking free flight | Hold Shift while flying | Hold wind button |
-| Talk to a nearby guide | E | Tap the talk prompt |
-| Map | M | Tap the minimap or choose World map from Pause |
-| Emotes | H for the menu or 1–6 | Tap the smile button |
-| Walk upstairs or downstairs | R or F from a landing | Tap Upstairs or Downstairs |
-| Inspect a hidden object | E | Tap the prompt |
-| Music and sound | B | Speaker |
-| Photo mode | P | Camera |
-| Pause and settings | Escape | Pause |
+| Move and sprint | **WASD** and **Shift** | Stick and wind button |
+| Look around | Right-drag or use the arrow keys | Drag |
+| Jump, glide or climb | **Space** | Jump arrow |
+| Dive and surface | **Q** and **Space** | Dive and jump |
+| Interact | **E** | Tap the prompt |
+| Map and fast travel | **M** | Minimap |
+| Change character | **C** | Portrait |
+| Fullscreen | **V** | Fullscreen icon where supported |
 
-Click the clock or press Escape to choose the time and weather independently. Time advances through a full day in eleven minutes on Auto. Between 07:00 and 17:00, each in-game hour lasts 45 seconds. The other hours last 15 seconds. One short rain shower occurs in each cycle of twelve weather changes. Manual options hold the selected conditions until you change them. Footprints fade in snow, flowers respond to the weather and lanterns light up at night.
+Choose **Pause → Camera** for free look, then click the scene. Hold **Alt** or **Option** to use the cursor. On a phone, play in landscape. Progress saves in the current browser when storage is available.
 
-The pause menu lets you switch characters. It also offers graphics presets and a way back to the trail without losing progress. Restart adventure asks once more before erasing progress. Audio starts muted. Photo mode hides the interface and exports the scene as a PNG. Choose Portrait in photo mode for a close look at the active character.
+See the [player guide](GUIDE.md) for the [eight mountain biomes](GUIDE.md#mountain-ring), photo mode, emotes and hidden treasures.
 
-## Cherry Grove
+## Run locally
 
-Open **M → Cherry Grove** or choose the pink flower on the western island. Follow the lanterns to the fountain beneath the old cherry tree. Three chests are hidden around the tree. Opening all three awakens the floating lanterns. Charms save locally when browser storage is available.
+Use Node.js 22.12 or later and a browser with WebGL 2 and hardware acceleration.
 
-## Waterfall climbing
+```sh
+git clone https://github.com/JayDev-27/aokaze.git
+cd aokaze
+npm ci
+npm run dev
+```
 
-Choose **Pause → Visit Sky Palace Falls** or approach any of the nine waterfalls. Surface first if you are diving. When the climb prompt appears, hold Space or the jump arrow until you reach the spring above. Releasing drops you back down. Hold again while beside the water to catch it. The upper pools are shallow enough to wade through. This route works before free flight unlocks.
+| Command | Result |
+| --- | --- |
+| `npm test` | Checks traversal, terrain, weather, water, rooftops and dragon paths. |
+| `npm run build` | Creates the site in `dist/` and a self-contained `Aokaze.html` you can open offline. |
+| `npm run deploy` | Builds and publishes `dist/` to the **aokaze** Worker in the authenticated Cloudflare account. Sign in first with `npx cf auth login`. |
 
-## Temples and exploration
+## Behind the scenery
 
-Open the map and select **Temples** to zoom into town. Pan by dragging and zoom with the wheel, two fingers or the plus and minus controls. Select a red floor marker, then **Travel** to arrive at the south entrance. The tallest tower is the five-storey Sky Palace in the north. Tap an empty place on the map to pin a waypoint and see its distance. The line to the pin also appears on the minimap. Open the map and tap × beside the pin name to remove it.
+Three.js builds the terrain from a seed. Grass tiles follow the player, vegetation is batched by region and the seabed forms around the swimmer. Adaptive graphics adjusts the pixel budget while you play. Switch to **Ultra** for sharper reflections or **Battery saver** for lighter rendering.
 
-The 44 residences share structural layouts and have individual names, facades, tile finishes and screen paintings. Zoom in further to see single-storey markers. The 25 multi-storey buildings have 36 upper floors between them. The first flight is on the right as you enter. Walk up to the rear landing, cross to the other flight and turn back toward the windows. Use the reverse route to descend. The optional Upstairs and Downstairs buttons walk the same route. Moving manually takes control back. The camera changes to first person in tight spaces. Jump and glide are disabled inside towers.
+The [art notes](art.md) describe the character textures and sky. The [trailer project](trailer/) includes the camera paths, title sequences and original instrumental score.
 
-There are five folded gold cranes hidden around the world. Approach one and press E. Check the emote menu for your collection count. Finding them all unlocks Sky dance. Crane discoveries save in browser storage when available. Restart adventure clears the cranes, blossom charms and main quest. Talk to Mio near the bridge for a hint.
+## Credits
 
-On land, use 1 for Wave, 2 for Bow, 3 for Cheer, 4 for Salute and 5 for Dance. A gesture turns the active character toward the camera. Movement cancels the gesture. Number keys work in photo mode too.
+Created by [Jatin Pandey](https://github.com/JayDev-27) with Codex. The game uses [Three.js](public/three-LICENSE.txt). The underwater renderer adapts work from [Abyssal Garden](https://github.com/Noniv/abyssal-garden/tree/a596354) by Maksymilian Dendura, used under the [MIT license](public/abyssal-garden-LICENSE.txt).
 
-Use Adaptive graphics for automatic resolution changes. **Ultra** raises the pixel budget and doubles the reflection texture width and height compared with Adaptive. The extra detail requires more GPU time. Battery saver lowers the resolution and updates reflections less often.
-
-## Mountain ring
-
-Open the map with **M** or tap the minimap. Select a fast travel destination by name. Travel works before unlocking flight. Choose **Return to shrine trail** to go back. The mountain belt is continuous, so you can also swim out from the coast, walk between habitats or fly over the ridges.
-
-| Direction | Biome | Wildlife and vegetation |
-| --- | --- | --- |
-| North | Snow | Arctic foxes among snow-covered conifers |
-| Northeast | Alpine tundra | Mountain hares, low herbs and purple flowers |
-| East | Subalpine | Stags, evergreens and lupines |
-| Southeast | Forest | Spotted fawns, butterflies and woodland flowers |
-| South | Grassland | Rabbits, butterflies and wildflower meadows |
-| Southwest | Foothills | Red foxes, autumn groves and red flowers |
-| West | Desert | Fennecs, flowering cacti and succulents |
-| Northwest | Volcano | Fire salamanders and rust-colored rosettes |
-
-The animals are non-hostile scenery. Lava flows are visual and safe to cross. Weather controls still affect the whole world. Look below the Sky Palace for the twin falls. Seven more falls descend from the smaller islands.
-
-## The Sunken Garden
-
-Open the pause menu and choose **Visit the Sunken Garden**. You can also enter the lake west of the bridge on foot, then press Q or tap Dive. Tap again for a deeper dive or hold to descend continuously. Swim with the usual movement controls. Press Space or tap jump once to return to the surface. You can swim under the bridge or cross on foot using the arched deck. The wreck hull and stone arch are solid, with an open passage under the arch. The kelp, coral and rigging are decorative.
-
-Two sea turtles circle the wreck. Look for translucent jellyfish near the kelp and the violet sponge garden. For the violet sponge garden, swim past the wreck toward the left side of the stone arch. Swim toward the kelp and tilt the camera up for a view through the leaves. The outer sea has a shallower seabed with colonies of coral, fish and kelp.
-
-Snow freezes the lake, channel and pond. If snow begins underwater, the current brings you to the surface. Choose clear weather to melt the ice. The outer sea remains open.
-
-The underwater renderer in [src/abyss.js](src/abyss.js) adapts the caustic lighting, kelp motion, coral growth and manta animation from [Abyssal Garden](https://github.com/Noniv/abyssal-garden/tree/a596354) to Three.js and WebGL 2. Copyright © 2026 Maksymilian Dendura. The [MIT license](public/abyssal-garden-LICENSE.txt) is included in the standalone build.
-
-## Sky Palace guardians
-
-Choose **Visit the dragons** under the quest tracker at any point during exploration. The camera follows Vermilion and Azure, then you land in front of the palace. Vermilion trails sparks and fire, and Azure leaves a trail of ice crystals. Both dragons keep patrolling without attacking. Select **Return from palace** to travel back to your starting point. This excursion leaves the main quest and free flight unlock intact. The guardian tour resets between sessions.
-
-Yuna has rose-tipped ivory wings and Ren has blue flight feathers. Fly or glide onto a tiled roof to land on its slope. You can walk up to the next storey or jump off. On a phone the game stays in landscape layout even when orientation lock keeps the browser in portrait. Turn the device until the controls are upright.
-
-## Development
-
-Use Node.js 22.12 or later. Run `npm ci` followed by `npm run dev` for the Vite server. Run `npm test` to check terrain, objectives, island reachability, stair traversal, emote joints, roof collision, bridge clearance, ice, lake depth and dragon patrols. Run `npm run build` to regenerate the site in `dist/` and the portable `Aokaze.html` file.
-
-The world uses seeded geometry and wind shaders, a lower-resolution planar reflection, a baked directional shadow map and an adaptive pixel budget. All 44 buildings have walkable interiors. Treads, floor slabs, railings and landings share their dimensions with the collision system. The inner mountain belt is playable up to a radius of 272 world units. The distant peaks beyond it are scenery. The renderer reuses nearby grass tiles, batches vegetation by region and generates a local seabed around the swimmer.
-
-The original illustration prompts and runtime image paths are in [art.md](art.md). Three.js is redistributed under the MIT license, included in the offline file.
+<div align="center">
+  <a href="https://aokaze.brawlverse-rooms.workers.dev/"><strong>Return to the Wind Isles ↗</strong></a>
+</div>
