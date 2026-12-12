@@ -1,3 +1,4 @@
+import { stage, prepareScene, reveal, failLoading } from './loading.js'
 import { blossomGrove } from './blossom.js'
 import { viewControls } from './viewControls.js'
 import { springs } from './springs.js'
@@ -67,7 +68,7 @@ try {
     powerPreference: 'high-performance',
   })
 } catch (e) {
-  $('#loading small').textContent = 'WebGL 2 is required. Enable hardware acceleration and reload.'
+  failLoading('WebGL 2 is required. Enable hardware acceleration and reload.')
   throw e
 }
 renderer.shadowMap.enabled = true
@@ -100,12 +101,15 @@ addEventListener('resize', () => {
   dirty = true
 })
 resize()
+await stage('Raising the mountains', 12)
 sky()
 terrain()
 ocean()
+await stage('Building the shrines', 25)
 town()
 const court = dragonCourt(),
   waterGardens = springs()
+await stage('Growing the cherry trees', 38)
 forest()
 const plants = fields(),
   air = birds()
@@ -1124,8 +1128,7 @@ function draw(ms) {
           : prepareGarden(),
       1200,
     )
-    $('#loading').style.opacity = 0
-    setTimeout(() => $('#loading').remove(), 600)
+    reveal()
   }
   if (quality === 0 && frame > 60) {
     slow = lerp(slow, delta, 0.035)
@@ -1138,5 +1141,6 @@ function draw(ms) {
   frame++
   dirty = false
 }
+await prepareScene()
 renderer.shadowMap.needsUpdate = true
 requestAnimationFrame(draw)

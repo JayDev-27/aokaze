@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <title>Aokaze • The Wind Isles</title>
+  <circle cx="64" cy="64" r="62" fill="#0e2343" stroke="#f6da99" stroke-width="2"/>
+  <path d="M19 52a47 47 0 0 1 90 0M25 90a47 47 0 0 0 78 0" stroke="#f6da99" stroke-width="2"/>
+  <path d="M64 15c3 20 6 24 19 28-13 3-16 8-19 23-3-15-6-20-19-23 13-4 16-8 19-28Z" fill="#ffdf9c"/>
+  <path id="wing" d="M63 107C61 66 41 68 9 43c5 19 16 26 33 32-11-2-15-3-24-8 10 16 30 14 37 24-7-3-12-4-19-4 11 7 19 8 27 20Z" fill="#94e9eb"/>
+  <use href="#wing" transform="translate(128) scale(-1 1)"/>
+</svg>

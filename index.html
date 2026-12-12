@@ -7,10 +7,21 @@
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
     <meta name="theme-color" content="#29546c" />
-    <link
-      rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ctext y='17' font-size='17'%3E🌸%3C/text%3E%3C/svg%3E"
+    <meta
+      name="description"
+      content="Collect wind sigils, dive into the Sunken Garden and follow two dragons to the Sky Palace in this free 3D browser adventure."
     />
+    <meta property="og:title" content="Aokaze • The Wind Isles" />
+    <meta
+      property="og:description"
+      content="Ride the waterfalls and take flight above the Wind Isles. Play in your browser."
+    />
+    <meta
+      property="og:image"
+      content="https://raw.githubusercontent.com/JayDev-27/aokaze/main/public/moonrise.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/assets/logo.svg" />
     <title>Aokaze • The Wind Isles</title>
   </head>
   <body>
@@ -198,9 +209,17 @@
       </section>
     </div>
     <div id="loading">
-      <span>A O K A Z E</span>
-      <h1>The Wind Isles</h1>
-      <small>Opening the wind paths…</small>
+      <div class="starlight" aria-hidden="true"></div>
+      <div class="crest">
+        <h1>Aokaze</h1>
+        <div class="subtitle">The Wind Isles</div>
+      </div>
+      <div class="bootStatus">
+        <progress max="100" value="4" aria-label="Game startup"></progress>
+        <small role="status">Following the wind</small>
+        <button type="button" hidden>Try again</button>
+        <noscript>Enable JavaScript to enter the Wind Isles.</noscript>
+      </div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

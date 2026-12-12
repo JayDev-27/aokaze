@@ -293,8 +293,7 @@ section {
 section * {
   touch-action: pan-y;
 }
-.eyebrow,
-#loading span {
+.eyebrow {
   font-size: 11px;
   letter-spacing: 4px;
   color: var(--gold);
@@ -345,22 +344,6 @@ section button:not(#back) {
 #map canvas {
   width: 100%;
   border-radius: 12px;
-}
-#loading {
-  background: linear-gradient(#2d78ac, #92d0de);
-  transition: opacity 0.5s;
-  pointer-events: none;
-}
-#loading h1 {
-  font-size: 44px;
-}
-#loading small {
-  animation: pulse 1.1s infinite alternate;
-}
-@keyframes pulse {
-  to {
-    opacity: 0.45;
-  }
 }
 @media (pointer: coarse), (max-width: 760px) {
   :root {
@@ -1074,5 +1057,157 @@ body.dragging #world {
   #actions .round {
     width: 32px;
     height: 32px;
+  }
+}
+
+#loading {
+  z-index: 100;
+  display: block;
+  isolation: isolate;
+  overflow: hidden;
+  background: #09172f;
+  backdrop-filter: none;
+  transition: opacity 0.6s ease;
+  color: #fff8e5;
+  container-type: size;
+}
+#loading.depart {
+  opacity: 0;
+  pointer-events: none;
+}
+#loading::before,
+#loading::after,
+.starlight {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+#loading::before {
+  background: url('/moonrise.jpg') center 31% / cover no-repeat;
+  animation: arrive 14s ease-out both;
+}
+#loading::after {
+  background:
+    linear-gradient(180deg, transparent 20%, #08182b33 40%, #020d22ce 64%, #07162cf5 100%),
+    radial-gradient(ellipse at 50% 33%, transparent 30%, #070e21a1 100%);
+}
+.starlight {
+  z-index: 0;
+  background-image:
+    radial-gradient(circle at 11% 52%, #fffde9 0 1px, #ffd98277 1.5px, transparent 4px),
+    radial-gradient(circle at 83% 71%, #fbd480 0 0.9px, transparent 2px);
+  background-size:
+    263px 241px,
+    167px 219px;
+  animation: lift 12s linear infinite;
+}
+.crest,
+.bootStatus {
+  position: absolute;
+  left: 50%;
+  width: 100%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.crest {
+  bottom: 24%;
+}
+#loading h1 {
+  font:
+    normal min(12cqh, 14cqw) / 1.1 Baskerville,
+    Georgia,
+    serif;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  text-indent: 0.18em;
+  text-shadow:
+    0 3px 20px #020816,
+    0 0 30px #ffdf962a;
+  margin: 0;
+}
+.subtitle {
+  text-transform: uppercase;
+  font:
+    600 min(2.7cqh, 3.2cqw) / 1.5 system-ui,
+    sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.3em;
+  letter-spacing: 0.43em;
+  color: #ffe1a4;
+}
+.subtitle::before,
+.subtitle::after {
+  content: '';
+  width: 5em;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #fcd898);
+}
+.subtitle::after {
+  transform: rotate(180deg);
+}
+.bootStatus {
+  top: 84%;
+  display: grid;
+  justify-items: center;
+  gap: 1.5cqh;
+}
+.bootStatus progress {
+  appearance: none;
+  border: 0;
+  width: min(45cqw, 380px);
+  height: 3px;
+  background: #e2f7ff38;
+  box-shadow: 0 0 18px #8cdaea55;
+  border-radius: 4px;
+}
+.bootStatus progress::-webkit-progress-bar {
+  background: transparent;
+}
+.bootStatus progress::-webkit-progress-value {
+  background: linear-gradient(90deg, #6cdbe1, #ffda91, #fff4d7);
+  transition: width 0.34s;
+  box-shadow: 0 0 12px #ffddaacc;
+}
+.bootStatus progress::-moz-progress-bar {
+  background: #ffdf99;
+}
+.bootStatus small {
+  font-size: clamp(11px, 1.84cqh, 17px);
+  font-weight: 400;
+  letter-spacing: 0.11em;
+  color: #e2ecf4;
+  max-width: 90%;
+}
+.bootStatus button {
+  padding: 5px 16px;
+  border-radius: 20px;
+  background: #184367;
+}
+@keyframes lift {
+  to {
+    background-position:
+      70px -241px,
+      -60px -219px;
+  }
+}
+@keyframes arrive {
+  from {
+    transform: scale(1.06);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #loading::before,
+  .starlight {
+    animation: none;
+  }
+  #loading {
+    transition: none;
   }
 }
