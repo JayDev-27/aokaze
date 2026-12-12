@@ -151,7 +151,7 @@ export function mineral(rocks = false, occlusion) {
    #include <opaque_fragment>`,
       )
   }
-  return seasons(m, 'halls')
+  return seasons(m, rocks ? 'halls' : 'range')
 }
 function ridge(i, mat) {
   const g = grid(slices, rings, (u, t) => {

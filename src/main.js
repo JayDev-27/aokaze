@@ -34,10 +34,11 @@ import { deck, grove } from './land.js'
 import { abyss } from './abyss.js'
 import { guardians, patrol } from './guardians.js'
 import { roofSupport, roofCeiling, sweepRoofs, roofCamera } from './roofs.js'
-import { characterShadow, footprints } from './shadow.js'
+import { characterShadow } from './shadow.js'
+import { footprints } from './footsteps.js'
 import { wildlife } from './wild.js'
 import { halls, hallCollision, hallLevel, currentHall, furnish } from './halls.js'
-import { weather, snow } from './climate.js'
+import { weather, snow, wet } from './climate.js'
 import { guides } from './guides.js'
 import './style.css'
 import {
@@ -63,7 +64,7 @@ import { town } from './shrines.js'
 import { forest, fields } from './garden.js'
 import { makeYuna } from './yuna.js'
 import { makeQuest, maps, $, say, castle } from './quest.js'
-import { sound, waterAudio } from './audio.js'
+import { sound, waterAudio, rainAudio } from './audio.js'
 
 const canvas = $('#world')
 // Start the last texture request before yielding to the browser.
@@ -269,7 +270,7 @@ const shadow = mesh(
 )
 shadow.rotation.order = 'YXZ'
 const cast = characterShadow(floor),
-  tracks = footprints(floor)
+  tracks = footprints(floor, contacts.kick)
 const guideUpdate = guides(quest, shadow)
 const pressed = new Set(),
   stick = { x: 0, y: 0 },
@@ -1157,6 +1158,10 @@ function draw(ms) {
   quest.clearView(camera.position)
   const foot = floor(p.x, p.z)
   heroY = onGround ? lerp(heroY, p.y, sat(dt * 32)) : p.y
+  const inside = currentHall(p)
+  const sheltered =
+    !!inside || Number.isFinite(lodgeCeiling(p, 0)) || Number.isFinite(roofCeiling(p.x, p.z, p.y, 0))
+  const festival = forecast(dt, sheltered)
   const submerged = underwater()
   const ice = frozen(p.x, p.z, snow.value)
   wake.value.set(p.x, p.z, Number(swimming && !submerged && !ice), sat(speed / 3))
@@ -1180,9 +1185,12 @@ function draw(ms) {
     dt && (swimming || climb) ? clamp((p.y - prevY) / dt, -3.65, 6.6) : 0,
     climb ? climb.y - p.y : Infinity,
     afloat,
+    !sheltered && !tour,
   )
   const body = yuna.root.children[0]
   body.position.y += heroY - p.y
+  rainAudio(wet.value * (sheltered ? 0.23 : 1))
+  tracks(yuna, elapsed, dt, onGround && !swimming && !tour && !flight, speed, sheltered, swimming)
   contacts.step(dt, yuna, swimming, climb, speed, ice)
   shadow.position.set(p.x, foot + 0.042, p.z)
   let sx = floor(p.x - 0.16, p.z) - floor(p.x + 0.16, p.z),
@@ -1190,7 +1198,6 @@ function draw(ms) {
   shadow.quaternion.setFromUnitVectors(v(0, 0, 1), v(sx, 0.32, sz).normalize())
   shadow.material.opacity = 0.88 * sat(1 - (p.y - foot) / 3)
   shadow.visible = foot >= 0 && !swimming
-  const inside = currentHall(p)
   waterGardens(p, tour)
   court.visible = !!tour || p.distanceToSquared(court.position) < 82 ** 2
   furnish(p, inside)
@@ -1199,10 +1206,8 @@ function draw(ms) {
     if (inside && inside.n === 1) say(inside.name, 1700)
     lastRoom = inside
   }
-  let festival = forecast(dt, inside || Number.isFinite(lodgeCeiling(p, 0)))
   lighting()
   lights(p, inside)
-  tracks(p, yuna.root.rotation.y, elapsed, speed > 0.35 && onGround && !inside && !swimming, snow.value)
   air(elapsed, p, inside, festival)
   plants(p.x, p.z)
   encounter.begin(

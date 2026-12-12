@@ -17,8 +17,9 @@ export function gait(male) {
   const scaleZ = male ? 1.04 : 1
   const thigh = 0.441,
     shin = 0.41
-  const state = { cycle: 0, walk: 0, move: 0, drive: 0, climb: 0, pace: 1 }
+  const state = { strike: 0, cycle: 0, walk: 0, move: 0, drive: 0, climb: 0, pace: 1 }
   function advance(dt, speed, jump, vertical, flight) {
+    state.strike = 0
     if (dt <= 0) return state
     const change = 1 - Math.exp(-dt * 17)
     velocity = lerp(velocity, speed / scaleZ, change)
@@ -28,9 +29,17 @@ export function gait(male) {
     const walk = 1 - smooth(1.9, 3.85, velocity)
     const pace = lerp(9.5 + 0.57 * velocity, 4.61 + 1.57 * velocity, walk)
     if (grounded && jump) lead = sin(cycle) > 0 ? -1 : 1
+    // Crossing the start of stance is heel strike. Use the same contact
+    // half-angle as the IK solver, even if a long frame skips the instant.
+    const contact = Math.min(1.65, 0.315 / Math.max(0.01, velocity / pace))
+    const phase = cycle + contact
+    const deltaPhase = dt * pace * move
+    if (!jump && !grounded) state.strike = 2
+    else if (!jump && speed > 0.28 && Math.floor(phase / pi) !== Math.floor((phase + deltaPhase) / pi))
+      state.strike = Math.floor((phase + deltaPhase) / pi) % 2 === 0 ? 1 : -1
     grounded = !jump
     // Do not keep pedalling while airborne. Resume on the leading foot.
-    if (!jump) cycle = (cycle + dt * pace * move) % tau
+    if (!jump) cycle = (cycle + deltaPhase) % tau
     else if (vertical < 0 && flight < 0.25) cycle = lead === 1 ? tau - 0.3 : pi - 0.3
     state.cycle = cycle
     state.move = move
@@ -129,6 +138,9 @@ export function gait(male) {
   return {
     advance,
     legsPose,
+    get strike() {
+      return state.strike
+    },
     get lead() {
       return lead
     },

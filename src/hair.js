@@ -1,3 +1,5 @@
+import { powderShader } from './moisture.js'
+import { night } from './climate.js'
 import { T, v, col, mesh, tau, pi, sin, cos, sat, lerp } from './core.js'
 
 // Integrate a chain of angles, then reconstruct constant-length segments.
@@ -98,6 +100,7 @@ vec3 avoid(vec3 q,vec3 a,vec3 b,float radius){
  vec3 axis=normalize(offset+away*max(0.,radius*.6-d));
  return q+axis*max(0.,radius+.004-d);
 }
+varying vec3 hairSeed;
 varying vec3 hairTangent;
 varying vec3 comb;
 
@@ -183,6 +186,7 @@ vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
 `
 
 const shading = `
+varying vec3 hairSeed;
 varying vec3 hairTangent;
 varying vec3 comb;
 uniform float raven;
@@ -201,6 +205,8 @@ function silkHair(motion, male, midnight, head) {
       chain: { value: motion.pins },
       breeze: { value: motion.breeze },
       segmentLength: { value: motion.length },
+      frost: motion.frost ?? { value: 0 },
+      snowNight: night,
       moisture: { value: motion.moisture ?? new T.Vector2() },
       raven: { value: Number(midnight) },
       grip: { value: male ? v(0, -0.103, 0.236) : v(0, 0.138, 0.295) },
@@ -215,11 +221,13 @@ function silkHair(motion, male, midnight, head) {
    vec3 direction=fibre;
    vec3 bent=groom(position,direction,objectNormal);
    hairTangent=normalize(normalMatrix*direction);
+   hairSeed=position;
    comb=vec3(uv,strand.x);
    `,
         )
         .replace('#include <begin_vertex>', 'vec3 transformed=bent;')
     s.fragmentShader =
+      powderShader +
       shading +
       s.fragmentShader.replace(
         '#include <opaque_fragment>',
@@ -248,6 +256,7 @@ function silkHair(motion, male, midnight, head) {
          +vec3(.64,.83,1.)*(.93*sheen*locks+.17*rim)*light;
        outgoingLight=mix(outgoingLight,glossy,damp);
      }
+     outgoingLight=dustSnow(outgoingLight,normal,(hairSeed.xy+hairSeed.z*vec2(.52,.88))*29.);
      #include <opaque_fragment>`,
       )
   }

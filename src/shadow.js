@@ -1,4 +1,4 @@
-import { T, v, grid, mesh, sat, paint } from './core.js'
+import { T, grid, mesh, sat } from './core.js'
 import { night, cloud } from './climate.js'
 // Capture only the animated silhouette, then drape it over the local ground.
 export function characterShadow(floor) {
@@ -46,61 +46,5 @@ export function characterShadow(floor) {
     renderer.render(hero, camera)
     renderer.setRenderTarget(null)
     renderer.setClearAlpha(alpha)
-  }
-}
-
-// Alternating boot impressions fade as new snow settles.
-export function footprints(floor) {
-  const shape = new T.PlaneGeometry(0.185, 0.318)
-  const stamp = paint(56, 96, (c) => {
-    c.fillStyle = '#fff'
-    c.beginPath()
-    c.ellipse(28, 31, 18, 26, 0, 0, 2 * Math.PI)
-    c.fill()
-    c.beginPath()
-    c.roundRect(13, 59, 30, 27, 8)
-    c.fill()
-  })
-  const pool = Array.from({ length: 22 }, () => {
-    const mark = mesh(
-      shape,
-      new T.MeshBasicMaterial({
-        map: stamp,
-        color: 0x35446b,
-        transparent: true,
-        depthWrite: false,
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-      }),
-    )
-    mark.visible = false
-    return mark
-  })
-  let next = 0,
-    last = v(999, 999, 999)
-  return (p, yaw, t, step, amount) => {
-    if (step && amount > 0.35 && last.distanceTo(p) > 0.57) {
-      const mark = pool[next % pool.length],
-        dir = next % 2 ? -0.097 : 0.097
-      const x = p.x + dir * Math.cos(yaw),
-        z = p.z - dir * Math.sin(yaw)
-      mark.position.set(x, floor(x, z) + 0.027, z)
-      mark.quaternion.setFromUnitVectors(
-        v(0, 0, 1),
-        v(
-          floor(x - 0.12, z) - floor(x + 0.12, z),
-          0.24,
-          floor(x, z - 0.12) - floor(x, z + 0.12),
-        ).normalize(),
-      )
-      mark.rotateZ(yaw)
-      mark.userData.time = t
-      last.copy(p)
-      next++
-    }
-    for (let m of pool) {
-      m.visible = amount > 0.08 && t - m.userData.time < 16
-      if (m.visible) m.material.opacity = amount * 0.44 * sat(1 - (t - m.userData.time) / 16)
-    }
   }
 }

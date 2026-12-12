@@ -11,7 +11,8 @@ const drop = 0,
   bubble = 1,
   ring = 2,
   foam = 3,
-  sheet = 4
+  sheet = 4,
+  powder = 5
 const vertexShader = `
 attribute vec4 centerSize;
 attribute vec4 profile;
@@ -68,13 +69,13 @@ void main(){
     c=mix(c,vec3(.002,.21,.29),trough);
     if(style.w>8.)c=mix(c,vec3(.025,.36,.51),.76*(1.-crest));
     alpha*=(.91*crest+.39*echo+.38*trough)*(.22+.78*smoothstep(.1,.64,n))*(1.-smoothstep(.91,1.,r));
-  }else if(kind==3.||kind==4.){
+  }else if(kind==3.||kind==4.||kind==5.){
     vec2 p=(q+style.w)*vec2(6.,4.)+vec2(0.,age*1.7);
     float n=.56*noise2(p)+.28*noise2(p*2.5)+.16*noise2(p*5.);
     float lace=smoothstep(.3,.66,n);
     float fill=kind==4.?smoothstep(-.87,.64,q.y):1.;
     alpha*=(.1+.9*lace)*(1.-smoothstep(.18,1.,r+.45*(.5-n)))*fill;
-    c=mix(vec3(.24,.78,.89),vec3(1.45),lace);
+    c=kind==5.?vec3(.86,.94,1.):mix(vec3(.24,.78,.89),vec3(1.45),lace);
   }else{
     float edge=1.-smoothstep(1.-aa-.09,1.,r);
     float rim=smoothstep(.56,.91,r);
@@ -201,7 +202,7 @@ export function splashes(capacity = 360) {
       if (kind === bubble && velocity.y > 0) {
         p.x += dt * 0.13 * sin(m.angle + 9 * m.age)
         p.z += dt * 0.12 * cos(m.angle + 7 * m.age)
-      } else if (kind === drop || kind === sheet) velocity.y -= dt * 9.81
+      } else if (kind === drop || kind === sheet || kind === powder) velocity.y -= dt * 9.81
       p.addScaledVector(velocity, dt)
       // Reuse a falling bead for the little wavelet at re-entry.
       if (m.impact && p.y <= 0) {
@@ -355,5 +356,14 @@ export function splashes(capacity = 360) {
     under = deep
     advance(dt)
   }
-  return { step, mesh }
+  function kick(boot, surface, force) {
+    if (surface === 'puddle') burst(boot, 0.26 + 0.18 * force)
+    if (surface === 'snow')
+      for (let n = 0; n < 10; n++) {
+        const puff = emit(powder, boot, 0.037 + 0.072 * random(), 0.29, 0.81)
+        if (puff)
+          puff.velocity.set((random() - 0.5) * 1.71, (0.52 + random()) * force, (random() - 0.5) * 1.71)
+      }
+  }
+  return { step, mesh, kick }
 }

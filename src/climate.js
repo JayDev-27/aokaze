@@ -1,9 +1,11 @@
-import { T, scene, clock, col, sat, smooth, sin, cos, pi, lerp, rand, v } from './core.js'
+import { collectRain, poolShader } from './puddles.js'
+import { T, scene, clock, smooth, lerp } from './core.js'
 
 export const canopyClip = { value: new T.Vector4() }
 const uniform = () => ({ value: 0 })
 export const night = uniform(),
   snow = uniform(),
+  snowfall = uniform(),
   wet = uniform(),
   cloud = uniform(),
   bloom = { value: 1 },
@@ -40,22 +42,12 @@ export function seasons(material, type) {
   float drift=sin(cloudUV.x+.61*sin(cloudUV.y*2.))+.64*sin(cloudUV.y*1.34+cloudUV.x*.31);
   diffuseColor.rgb*=mix(vec3(1.),vec3(.72,.79,.9),smoothstep(.73,1.57,drift));
   float patchiness=.09*sin(weatherPos.x*3.7+sin(weatherPos.z*4.))+.11*sin(weatherPos.z*1.7);
-  float cover=smoothstep(.0,.95,snow*(1.+patchiness)*${type === 'halls' ? 'smoothstep(.53,.84,upward)' : '1.'});
+  float cover=smoothstep(.0,.95,snow*(1.+patchiness)*${type === 'halls' || type === 'range' ? 'smoothstep(.53,.84,upward)' : '1.'});
   diffuseColor.rgb*=1.-wet*.27;
-  ${
-    type === 'earth'
-      ? `
-    float puddle = smoothstep(.045,.147,patchiness)*smoothstep(.91,1.,upward)*wet;
-    vec3 sight=normalize(cameraPosition-weatherPos);
-    float gloss=pow(1.-clamp(abs(sight.y),0.,1.),3.);
-    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.47,.67,.81),puddle*(.19+.58*gloss));
-    cover*=.77+.23*diffuseColor.g;
-  `
-      : ''
-  }
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.81,.90,1.)*(.93+patchiness*.26),cover*.96);
   `,
       )
+    if (type === 'earth' || type === 'range') poolShader(s, night, dusk)
   }
   return material
 }
@@ -64,38 +56,85 @@ export function hours(h) {
   return { dark: smooth(5.8, 8.15, noon), gold: smooth(3.4, 5.65, noon) * (1 - smooth(6, 8, noon)) }
 }
 function precipitation(rain) {
-  const count = rain ? 2800 : 3400
-  const geom = new T.BufferGeometry()
+  // Project fall velocity into view space. Streaks lean with gusts and
+  // foreshorten when looking up, regardless of camera heading.
+  const count = rain ? 5200 : 3950
+  const geom = new T.InstancedBufferGeometry()
+  const quad = new T.PlaneGeometry(2, 2)
+  geom.setIndex(quad.index)
+  geom.setAttribute('position', quad.attributes.position)
   geom.setAttribute(
-    'position',
-    new T.Float32BufferAttribute(
-      Array.from({ length: count * 3 }, () => Math.random()),
-      3,
-    ),
+    'seed',
+    new T.InstancedBufferAttribute(Float32Array.from({ length: count * 4 }, Math.random), 4),
   )
-  let mat = new T.ShaderMaterial({
-    transparent: true,
+  geom.instanceCount = count
+  const mat = new T.ShaderMaterial({
     depthWrite: false,
-    uniforms: { t: clock, amount: uniform(), night },
-    vertexShader: `uniform float t;varying float f;
-  void main(){
-    vec3 box=vec3(28.,16.,28.);
-    vec3 a=position*box+vec3(1.24*t,${rain ? '-17.' : '-1.35'}*t*(.82+position.x*.35),.37*t);
-    ${rain ? '' : 'a.x+=.9*sin(position.y*234.+t);a.z+=.55*cos(position.x*631.+1.4*t);'}
-    vec3 rel=mod(a-cameraPosition+box*.5,box)-box*.5;
-    vec4 mv=viewMatrix*vec4(cameraPosition+rel,1.);
-    f=smoothstep(.5,2.,-mv.z)*(1.-smoothstep(8.,14.,length(rel)));
-    gl_Position=projectionMatrix*mv;
-    gl_PointSize=clamp(${rain ? '160.' : '41.'}*(.45+position.z)/max(1.,-mv.z),1.,${rain ? '50.' : '13.'});
-  }`,
-    fragmentShader: `uniform float amount,night;varying float f;void main(){
-   vec2 d=gl_PointCoord-.5;
-   ${rain ? 'd.x=(d.x+.13*d.y)*14.;' : ''}
-   gl_FragColor=vec4(mix(vec3(1.),vec3(.62,.78,1.),night),amount*f*(1.-smoothstep(.08,.49,length(d)))*${rain ? '.51' : '.95'});
-  }`,
+    transparent: true,
+    uniforms: { t: clock, amount: rain ? wet : snowfall, night },
+    vertexShader: `attribute vec4 seed;
+    uniform float t;
+    varying vec2 st;
+    varying float fade,spin;
+    void main(){
+      vec3 box=vec3(27.,17.,27.);
+      float gust=sin(.87*t)+.46*cos(1.53*t);
+      float s=seed.w;
+      vec3 vel=vec3(1.61+.52*gust,-(14.+6.*s),.56+.23*gust);
+      vec3 a=seed.xyz*box;
+      ${
+        rain
+          ? `
+      a+=vec3(1.61*t-.6*cos(.87*t)+.16*sin(1.53*t),vel.y*t,.56*t-.26*cos(.87*t));
+      `
+          : `
+      float phase=seed.y*261.+t*(.64+.81*s);
+      a+=vec3(.71*t+.86*sin(phase)+.28*gust,-t*(.69+1.17*s)+.17*cos(phase),.28*t+.72*cos(phase*1.31));
+      `
+      }
+      vec3 rel=mod(a-cameraPosition+box*.5,box)-box*.5;
+      vec4 mv=viewMatrix*vec4(cameraPosition+rel,1.);
+      fade=smoothstep(.51,2.1,-mv.z)*(1.-smoothstep(8.8,13.48,length(rel)));
+      st=position.xy;
+      spin=t*(.75+s)+seed.x*234.;
+      ${
+        rain
+          ? `
+      vec2 along=(mat3(viewMatrix)*vel).xy;
+      vec2 dir=normalize(along+vec2(.001,0.));
+      mv.xy+=dir*st.y*(.024+length(along)*(.005+.005*s))+vec2(dir.y,-dir.x)*st.x*(.004+.005*s+.00062*abs(mv.z));
+      `
+          : `
+      mv.xy+=st*(.008+.029*s*s+.001*abs(mv.z));
+      `
+      }
+      gl_Position=projectionMatrix*mv;
+    }`,
+    fragmentShader: `uniform float amount,night;
+    varying vec2 st;
+    varying float fade,spin;
+    void main(){
+      ${
+        rain
+          ? `
+      float a=(1.-smoothstep(.0,1.,abs(st.x)))*(.61+.31*st.y)*(1.-smoothstep(.63,1.,abs(st.y)));
+      vec3 c=vec3(.69,.85,1.);
+      `
+          : `
+      float r=length(st);
+      float star=pow(abs(cos(3.*(atan(st.y,st.x)+spin))),5.);
+      float a=(1.-smoothstep(.17,.82+.18*star,r))*(.74+.21*cos(spin*2.))+.19*star*(1.-smoothstep(.66,1.,r));
+      vec3 c=vec3(.93,.97,1.);
+      `
+      }
+      gl_FragColor=vec4(c*mix(vec3(1.),vec3(.47,.67,1.),night),a*amount*fade);
+      #include <colorspace_fragment>
+    }`,
   })
-  let m = new T.Points(geom, mat)
+  const m = new T.Mesh(geom, mat)
+  m.layers.set(1)
   m.frustumCulled = false
+  m.renderOrder = 6
   scene.add(m)
   return m
 }
@@ -161,7 +200,7 @@ export function weather() {
       cold,
       smoothChange,
     )
-    drops.material.uniforms.amount.value = wet.value
+    collectRain(dt, wet.value, snow.value, dark)
     for (let m of [flakes, drops]) m.visible = !inside && m.material.uniforms.amount.value > 0.01
     let label =
       (Math.floor(h) + '').padStart(2, '0') +

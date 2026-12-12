@@ -1135,12 +1135,13 @@ export function makeYuna(style = 0) {
   const damp = moisture()
   if (fabric) {
     hairFlow.moisture = damp.state
+    hairFlow.frost = damp.frost
     const fabrics = new Map()
     root.traverse((m) => {
       const source = m.material
       if (source !== silkMat && source !== renMat) return
       if (!fabrics.has(source)) {
-        const layer = wetSilk(silk(), damp.state)
+        const layer = wetSilk(silk(), damp)
         layer.map = source.map
         fabrics.set(source, layer)
       }
@@ -1165,6 +1166,9 @@ export function makeYuna(style = 0) {
     root,
     emote: gestures.play,
     damp,
+    get strike() {
+      return steps.strike
+    },
     contacts: [head, ...arms.map((a) => a[3]), ...legs.map((l) => l[3])],
     update(
       t,
@@ -1180,8 +1184,9 @@ export function makeYuna(style = 0) {
       waterSpeed = climbing ? 6.6 : 0,
       remaining = Infinity,
       afloat = 1,
+      exposed = false,
     ) {
-      damp.step(dt, swim, submerged, climbing, speed)
+      damp.step(dt, swim, submerged, climbing, speed, exposed)
       const ease = 1 - Math.exp(-dt * 14)
       run = lerp(run, sat(speed / 5), ease)
       air = lerp(air, Number(jump), jump ? ease : 1 - Math.exp(-dt * 29))
