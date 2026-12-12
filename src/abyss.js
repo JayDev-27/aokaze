@@ -87,7 +87,7 @@ function marine(mode = 'rock') {
    vec2 uv=loc.xz+loc.y*vec2(.39,.18);
    float d=length(vViewPosition);
    ${
-     ['kelp', 'wood', 'rock', 'ray', 'turtle'].includes(mode)
+     ['kelp', 'rock', 'ray', 'turtle'].includes(mode)
        ? `
     // Keep the swimmer in view as the follow camera passes through scenery.
     if(d<1.1 || (d<4.6 && length(vViewPosition.xy)<.22*d))discard;
@@ -448,6 +448,19 @@ export function abyss(renderer, camera) {
         wood.rock(q[0], q[1] + 0.37, q[2], 0.084, 0.086, 0.084, 0xe1ae52)
       }
   }
+  // The surviving shrouds and rope steps are attached to the tilted hull.
+  for (const side of [-1, 1]) {
+    const shroud = (t, k) => [
+      side * (1.15 * (1 - t) + 0.1) + k * (1 - 0.66 * t),
+      2.02 + 4.05 * t,
+      -2.46 + 0.11 * t,
+    ]
+    for (const k of [-0.269, 0.269]) wood.rod(...shroud(0, k), ...shroud(1, k), 0.018, 0xb79465, 1, 5)
+    for (let j = 1; j < 17; j++)
+      wood.rod(...shroud(j / 17, -0.269), ...shroud(j / 17, 0.269), 0.012, 0xad8052, 1, 5)
+  }
+  const stay = (t) => [0.038, 6.64 - 2 * t - 0.52 * sin(t * pi), -2.4 + 4.3 * t]
+  for (let j = 0; j < 16; j++) wood.rod(...stay(j / 16), ...stay((j + 1) / 16), 0.023, 0xc29860, 1, 6)
   wood.finish(wreck, marine('wood'), false)
   const mast = grid(64, 24, (u, t) => [
     (u - 0.5) * 4.86,
@@ -459,7 +472,13 @@ export function abyss(renderer, camera) {
         ? 0xa12a31
         : 0xcbb995,
   ])
-  mesh(mast, marine(), wreck)
+  mesh(mast, marine('sail'), wreck)
+  // Move the eye in front of solid rigging instead of cutting a hole in its silhouette.
+  const ray = new T.Raycaster(),
+    aim = v(),
+    view = v(),
+    previous = v()
+  wreck.updateMatrixWorld(true)
   const animate = wildlife(world, rand)
   drift(world, rand)
   const ocean = reefLife(world, marine, rand)
@@ -479,11 +498,28 @@ export function abyss(renderer, camera) {
     key.color.set(0xc8fffa).lerp(col(0xffbefc), violet)
 
     const parent = hero.parent
+    const shown = hero.visible
+    previous.copy(camera.position)
+    if (shown && hero.position.distanceToSquared(wreck.position) < 14 ** 2) {
+      aim.copy(hero.position)
+      aim.y += 1.03
+      view.subVectors(previous, aim)
+      ray.far = view.length()
+      ray.set(aim, view.normalize())
+      const hit = ray.intersectObject(wreck, true)[0]
+      if (hit) {
+        const reach = Math.max(0.08, hit.distance - 0.18)
+        camera.position.copy(aim).addScaledVector(view, reach)
+        hero.visible = reach > 0.86
+      }
+    }
     world.add(hero)
     try {
       renderer.render(world, camera)
     } finally {
       parent.add(hero)
+      camera.position.copy(previous)
+      hero.visible = shown
     }
   }
 }

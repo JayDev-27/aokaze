@@ -1,3 +1,4 @@
+import { vase, drawer, tea, altar, cushion, wallPanels } from './furnishings.js'
 import { detailHall } from './housecraft.js'
 import { tower } from './tower.js'
 import { stairHeight, towerWalls, rise } from './stairs.js'
@@ -52,27 +53,6 @@ function room(kind) {
   function box(...a) {
     b.box(...a)
   }
-  function vase(x, y, z, size) {
-    const pottery = [0x72b8bd, 0xf5dbba, 0x346c8a][kind]
-    b.rod(x, y, z, x, y + 0.32 * size, z, 0.119 * size, pottery, 1.68, 16)
-    b.rod(x, y + 0.32 * size, z, x, y + 0.52 * size, z, 0.201 * size, pottery, 0.43, 16)
-    b.rod(x, y + 0.52 * size, z, x, y + 0.61 * size, z, 0.092 * size, brass, 1, 16)
-    for (let j = -3; j <= 3; j++) {
-      let a = x + j * 0.101 * size,
-        h = y + (0.89 + 0.27 * cos(j)) * size
-      b.rod(x, y + 0.6 * size, z, a, h, z + sin(j) * 0.15, 0.011, 0x47602d)
-      for (let l = 0; l < 3; l++)
-        b.rock(
-          a + 0.044 * l,
-          h + 0.042 * sin(l * 3 + j),
-          z + sin(j) * 0.15,
-          0.071,
-          0.059,
-          0.08,
-          l % 2 ? 0xffb1c9 : 0xdd4c78,
-        )
-    }
-  }
   for (let i = -2; i <= 2; i++)
     for (let j = -1; j <= 1; j++) {
       let x = i * 1.02,
@@ -80,6 +60,7 @@ function room(kind) {
       box(x, 0.369, z, 1.019, 0.038, 1.652, 0x53513c)
       box(x, 0.393, z, 0.966, 0.016, 1.63, (i + j) % 2 ? 0xdcb981 : 0xe7ce97)
     }
+  wallPanels(b, kind)
   // A framed painting, low altar, lacquer drawers and rice paper lanterns.
   box(0, 1.85, -2.664, 2.02, 2.05, 0.12, black)
   box(0, 1.85, -2.59, 1.913, 1.94, 0.057, brass)
@@ -88,7 +69,7 @@ function room(kind) {
   box(0, 0.86, -2.33, 2.74, 0.086, 0.74, black)
   for (let j = -2; j <= 2; j++) {
     box(j * 0.5, 0.628, -1.971, 0.466, 0.31, 0.058, red)
-    b.rock(j * 0.5, 0.63, -1.92, 0.05, 0.05, 0.05, brass)
+    drawer(b, j * 0.5, 0.628, -1.94, 0.466, 0.31)
   }
   for (let sign of [-1, 1]) {
     const x = sign * 1.87
@@ -108,7 +89,7 @@ function room(kind) {
         16,
       )
     b.rod(x, 1.97, -1.87, x, 1.74, -1.87, 0.025, red)
-    vase(sign * 1.05, 0.9, -2.26, 0.71)
+    vase(g, sign * 1.05, 0.904, -2.26, 0.74, kind, sign * 0.23)
     if (kind === 1) {
       for (let k = 0; k < 5; k++) {
         let y = 0.5 + k * 0.438
@@ -125,23 +106,26 @@ function room(kind) {
               0.156,
               [red, 0x415e68, 0xbe8842, 0x674749][(j + k) % 4],
             )
-            box(sign * 2.257, y + 0.295, z, 0.03, 0.099, 0.099, paper)
+            box(sign * 2.257, y + 0.295, z, 0.03, 0.099, 0.099, 0xf0d6a2)
+            for (const line of [0.076, 0.113, 0.216, 0.36])
+              box(sign * 2.256, y + line, z, 0.019, 0.009, 0.15, brass)
+            for (const off of [-0.025, 0, 0.025])
+              box(sign * 2.239, y + 0.295, z + off, 0.007, 0.055, 0.009, black)
           }
       }
-    } else vase(sign * 2.23, 0.395, 1.9, 1.14)
+    } else vase(g, sign * 2.23, 0.402, 1.9, 1.14, kind + 1, sign * 0.86)
   }
+  if (kind !== 2) altar(b, 0, 0.904, -2.29, kind)
   if (kind === 0) {
     box(0, 0.74, -0.38, 1.57, 0.103, 0.79, wood)
     box(0, 0.797, -0.38, 1.5, 0.018, 0.745, 0x893435)
     for (let i of [-1, 1]) {
       for (let j of [-1, 1]) box(0.65 * i, 0.566, -0.38 + 0.31 * j, 0.078, 0.33, 0.078, black)
-      box(i * 1.14, 0.466, -0.38, 0.56, 0.134, 0.62, 0x962f36)
-      box(i * 1.14, 0.538, -0.38, 0.49, 0.017, 0.55, red)
-      b.rod(i * 0.49, 0.807, -0.34, i * 0.49, 0.933, -0.34, 0.067, 0xf4e4c8, 1.18, 16)
+      cushion(b, i * 1.14, -0.38)
+      box(i * 0.72, 0.81, -0.38, 0.009, 0.01, 0.686, brass)
+      box(0, 0.81, -0.38 + 0.334 * i, 1.44, 0.01, 0.009, brass)
     }
-    b.rock(0, 0.94, -0.38, 0.193, 0.148, 0.168, 0x52868b)
-    b.rod(0, 1.058, -0.38, 0, 1.089, -0.38, 0.11, brass)
-    b.rod(0.09, 0.929, -0.38, 0.24, 1.044, -0.38, 0.056, 0x52868b, 0.5)
+    tea(g, 0, 0.806, -0.38)
   } else if (kind === 2) {
     for (let j = -2; j <= 2; j++) {
       box(0, 0.412, j * 0.83, 1.36, 0.027, 0.83, 0x9a2632)
@@ -152,12 +136,29 @@ function room(kind) {
   }
   const m = b.finish(g, new T.MeshLambertMaterial({ vertexColors: true, emissive: 0x291408 }), false)
   m.material.onBeforeCompile = (s) => {
-    s.fragmentShader = s.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
+    s.vertexShader =
+      'varying vec3 roomPos;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nroomPos=position;')
+    s.fragmentShader =
+      'varying vec3 roomPos;\n' +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+   vec3 p=roomPos;
+   if(p.y<.404){
+     float thread=p.z*563.;
+     float weave=sin(thread+sin(p.x*259.))*clamp(1.-fwidth(thread)*.25,0.,1.);
+     float edge=max(abs(p.x),abs(p.z));
+     float shade=1.-.33*smoothstep(1.62,2.66,edge);
+     shade*=1.-.44*smoothstep(1.53,2.1,-p.z)*(1.-smoothstep(1.27,1.64,abs(p.x)));
+     outgoingLight*=shade*(.94+.09*weave);
+   }else{
+     float grain=sin(p.x*19.+p.y*242.+sin(p.x*13.+p.z*42.));
+     outgoingLight*=.98+.045*grain;
+   }
    if(vColor.r>.96 && vColor.g>.5) outgoingLight+=vec3(1.15,.53,.16);
    #include <opaque_fragment>`,
-    )
+      )
   }
   return g
 }

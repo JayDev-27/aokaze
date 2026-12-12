@@ -29,7 +29,7 @@ function direct() {
     $('#light').onchange()
     $('#weather').value = s === 10 ? 'snow' : [2, 16, 17, 18].includes(s) ? 'bloom' : 'sun'
     $('#weather').onchange()
-    if (s === 2 || s === 8) yuna.emote(s === 2 ? 0 : 3)
+    if (s === 2) yuna.emote(0)
     if (s === 19)
       for (let item of quest.items.slice(0, 5)) quest.update(elapsed, v(item.x, item.y, item.z))
   }
@@ -68,9 +68,16 @@ function direct() {
     yuna.root.visible = false
     if (s === 1) shot(-62 + 26 * u, 48 - 8 * u, -30 - 14 * u, -39, 41, -100, 51)
     else shot(-46 + 8 * u, 45 + 3 * u, -37 + 3 * u, -39, 55, -100, 55)
-  } else if (s === 2 || s === 8) {
+  } else if (s === 8) {
+    // Rear tracking shot, looking across the bridge towards the floating islands.
+    at(1.4 - 1.1 * u, 30 - 14 * u, 0.08, 12.4 - 3.1 * u)
+    onGround = false
+    glide = true
+    speed = 6
+    shot(p.x + 2.5 - 3.6 * u, p.y + 3.05, p.z + 6.65, p.x, p.y + 0.55, p.z - 1.5, 56)
+  } else if (s === 2) {
     at(0, 42, pi)
-    shot(-1.35 + 2.1 * u, p.y + 1.48, 44.91 - 0.45 * u, 0.07, p.y + (male ? 1.36 : 1.23), 42, 34)
+    shot(-1.35 + 2.1 * u, p.y + 1.48, 44.91 - 0.45 * u, 0.07, p.y + 1.23, 42, 34)
   } else if (s === 3 || s === 4 || s === 19) {
     const z = s === 3 ? 41 - 14 * u : s === 4 ? 12 - 13 * u : -28.8 - 8.9 * u,
       x = s === 3 ? 3.8 * sin((42 - z) * 0.133) : s === 19 ? 2.45 * (1 - u) : 0
@@ -98,7 +105,7 @@ function direct() {
     at(17.8, 16, 0, y + 0.402 + (s === 7 ? 4.14 : 0))
     yuna.root.visible = false
     if (s === 6) shot(17.44 + u, y + 1.83 + 0.45 * u, 17.68 - 0.68 * u, 18.27, y + 2.37, 14.18, 72)
-    else shot(16.05 + 1.45 * u, y + 5.64, 15.82 - 0.64 * u, 16.81, y + 5.6, 12.85, 37)
+    else shot(16.26 + 1.1 * u, y + 5.94, 15.74 - 0.22 * u, 16.76, y + 5.59, 12.85, 37)
   } else if (s >= 9 && s <= 12) {
     let i = [3, 0, 6, 7][s - 9],
       [x, z] = locate(i),
@@ -121,7 +128,7 @@ function direct() {
     shot(p.x - 1.5 + 2 * u, p.y + 1.95, p.z + 4.4, p.x, p.y + 1.03, p.z, 62)
     if (s === 14) {
       yuna.root.visible = false
-      shot(-16 - 4 * u, -5.2 - 1.7 * u, 22.8, -20, -9.4, 16, 61)
+      shot(-15.86 - 2.83 * u, -6.12 - 0.4 * u, 23.14 - 0.22 * u, -20, -9.19, 16.4, 58)
     }
   } else if (s === 15) {
     const f = cascades[0],
@@ -141,8 +148,9 @@ function direct() {
     shot(-115 + 6 * u, 4.79 - 0.86 * u, -12.72, -112, 4.05, -17.8, 43)
   } else if (s === 18) {
     at(-116.37, -14.57, 1, 2.75)
+    yuna.root.visible = false
     if (u > 0.27) $('#chest').click()
-    shot(-118.23 + u, 4.36, -11.42 - 0.93 * u, -117.27, 3.6, -15.7, 37)
+    shot(-118.47 + u * 1.19, 4.11 + 0.69 * u, -12.97 - 0.38 * u, -117.72, 3.32 + 0.1 * u, -15.7, 35)
   } else if (s === 20) {
     at(-26 - 10 * u, -55 - 24 * u, 0.4, 34 - 3 * u)
     glide = true

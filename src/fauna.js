@@ -385,6 +385,14 @@ function butterflies() {
         const X = x + cos(a) * 2.8 + sin(11 * k),
           Z = z + sin(2 * a) * 1.63
         o.position.set(X, height(X, Z) + 0.99 + 0.44 * sin(3 * a) + 0.16 * sin(6 * a), Z)
+        // Lift the flight path gently above an opening treasure chest.
+        if (x < grove[0] + 10 && z > grove[1]) {
+          const d = Math.min(
+            hypot(X - grove[0] + 5.72, Z - grove[1] - 9.3),
+            hypot(X - grove[0] - 6.46, Z - grove[1] - 3.83),
+          )
+          o.position.y += 1.18 * Math.max(0, Math.min(1, 2.35 - d))
+        }
         o.rotation.set(0.38 * cos(3 * a), a, 0.31 * sin(2 * a))
         o.updateMatrix()
         swarm.setMatrixAt(n++, o.matrix)

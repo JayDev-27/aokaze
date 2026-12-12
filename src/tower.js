@@ -1,3 +1,4 @@
+import { vase, drawer, altar } from './furnishings.js'
 import { T, Batch, mesh, pi, sin, cos } from './core.js'
 import { rise, sill, flightSteps, run, divide, rail } from './stairs.js'
 
@@ -87,29 +88,33 @@ function floorPlan(k, n, screen, steps) {
   for (let j = -2; j <= 2; j++) {
     const x = -1.23 + j * 0.425
     box(x, 0.35, -1.963, 0.397, 0.49, 0.054, dye)
-    b.rock(x, 0.42, -1.92, 0.045, 0.05, 0.035, gold)
+    drawer(b, x, 0.35, -1.934, 0.397, 0.49)
+  }
+  altar(b, -1.23, 0.71, -2.29, k)
+  box(-1.25, 1.69, -2.725, 2.52, 2.33, 0.067, ink)
+  for (let side of [-1, 1]) {
+    for (let j = 0; j < 5; j++)
+      box(-1.25 + side * (0.96 + j * 0.063), 1.69, -2.68, 0.026, 2.18, 0.027, oak)
+    for (let j = -3; j <= 3; j++)
+      box(
+        -1.25 + side * 1.078,
+        1.69 + j * 0.296,
+        -2.643,
+        0.106,
+        0.106,
+        0.026,
+        j % 2 ? gold : dye,
+        0,
+        0,
+        pi / 4,
+      )
   }
   box(-1.25, 1.69, -2.67, 1.83, 1.85, 0.093, ink)
   box(-1.25, 1.69, -2.61, 1.72, 1.76, 0.042, gold)
   mesh(new T.PlaneGeometry(1.63, 1.67), screen, g, -1.25, 1.69, -2.58)
   for (let i of [-1, 1]) {
     const x = -1.22 + i * 0.89
-    b.rod(x, 0.71, -2.28, x, 0.95, -2.28, 0.088, jade, 1.52, 12)
-    b.rod(x, 0.95, -2.28, x, 1.08, -2.28, 0.135, jade, 0.45, 12)
-    b.rod(x, 1.08, -2.28, x, 1.15, -2.28, 0.064, gold)
-    for (let j = -2; j <= 2; j++) {
-      b.rod(x, 1.14, -2.28, x + j * 0.103, 1.54 + 0.11 * cos(j), -2.28 + sin(j) * 0.08, 0.011, 0x496632)
-      for (let l = 0; l < 4; l++)
-        b.rock(
-          x + j * 0.103 + 0.047 * cos(l * 2),
-          1.54 + 0.11 * cos(j) + 0.044 * sin(l * 2),
-          -2.28 + sin(j) * 0.08,
-          0.061,
-          0.057,
-          0.053,
-          l % 2 ? 0xff93b6 : 0xffdbc4,
-        )
-    }
+    vase(g, x, 0.71, -2.28, 0.786, k, i * 0.46)
   }
   // A cabinet of books, scrolls, celadon, bells or an armillary sphere.
   const sx = -2.49
@@ -119,9 +124,29 @@ function floorPlan(k, n, screen, steps) {
     if (j < (k === 1 ? 5 : 2)) {
       for (let i = 0; i < 13; i++) {
         const z = -1.38 + i * 0.193
-        if (k % 2) b.rod(sx - 0.16, y + 0.14, z, sx + 0.23, y + 0.14, z, 0.088, 0xf0cf99, 1, 9)
-        else box(sx, y + 0.18, z, 0.32, 0.31, 0.16, [ink, lacquer, jade, gold][(i + j) % 4])
-        box(sx + 0.173, y + 0.17, z, 0.018, 0.052, 0.12, lamp)
+        if (k % 2) {
+          const ex = sx + 0.198 + 0.025 * sin(i * 7 + j)
+          b.rod(sx - 0.16, y + 0.134, z, ex, y + 0.134, z, 0.084, 0xefd4a6, 1, 16)
+          b.rod(ex, y + 0.134, z, ex + 0.011, y + 0.134, z, 0.069, 0xb88d59, 1, 16)
+          b.rod(ex + 0.011, y + 0.134, z, ex + 0.017, y + 0.134, z, 0.055, 0xffe7c6, 1, 16)
+          b.rod(ex + 0.017, y + 0.134, z, ex + 0.04, y + 0.134, z, 0.022, ink, 1, 10)
+          b.rod(
+            sx + 0.09,
+            y + 0.134,
+            z,
+            sx + 0.118,
+            y + 0.134,
+            z,
+            0.088,
+            (i + j) % 2 ? jade : lacquer,
+            1,
+            16,
+          )
+          continue
+        }
+        box(sx, y + 0.18, z, 0.32, 0.31, 0.16, [ink, lacquer, jade, gold][(i + j) % 4])
+        box(sx + 0.165, y + 0.21, z, 0.014, 0.088, 0.1, 0xeac282)
+        for (const h of [0.08, 0.11, 0.3]) box(sx + 0.162, y + h, z, 0.012, 0.009, 0.162, gold)
       }
     }
   }
@@ -151,9 +176,7 @@ function floorPlan(k, n, screen, steps) {
   } else if (k !== 1) {
     for (let j = -1; j <= 1; j++) {
       const z = 0.74 * j
-      b.rod(sx, 0.89, z, sx, 1.28, z, 0.13, j === 0 ? gold : jade, 1.42, 14)
-      b.rod(sx, 1.28, z, sx, 1.49, z, 0.186, j === 0 ? gold : jade, 0.43, 14)
-      b.rod(sx, 1.49, z, sx, 1.57, z, 0.091, gold)
+      vase(g, sx, 0.882, z, 0.72, (k + 2 + j) % 5, pi * 0.5 + j * 0.31)
     }
   }
   // Full flights have independent treads, risers and brass nosings.

@@ -1,3 +1,4 @@
+import { coffer } from './coffers.js'
 import { fountain } from './fountain.js'
 import {
   T,
@@ -273,62 +274,13 @@ function chests(parent) {
     found = Number(localStorage.getItem(key)) & 7
   } catch {}
   const list = chestSites.map(([x, z], i) => {
-    const g = group(parent, x, 0, z),
-      b = new Batch()
-    for (let j = 0; j < 4; j++)
-      b.box(0, 0.101 + j * 0.132, 0, 1.27, 0.124, 0.83, j % 2 ? 0x892e28 : 0x682622)
-    b.box(0, 0.058, 0, 1.31, 0.094, 0.87, ink)
-    for (const s of [-1, 1]) {
-      b.box(s * 0.5, 0.32, 0, 0.098, 0.52, 0.88, bronze)
-      b.box(0, 0.49, s * 0.423, 1.32, 0.062, 0.068, bronze)
-    }
-    b.box(0, 0.371, 0.47, 0.21, 0.236, 0.063, bronze, 0, 0, 0.785)
-    b.rock(0, 0.383, 0.504, 0.055, 0.068, 0.035, 0x458883)
-    for (let j = 0; j < 42; j++)
-      b.rock(
-        0.49 * sin(j * 7),
-        0.572 + 0.043 * cos(j),
-        0.313 * sin(j * 17),
-        0.109,
-        0.067,
-        0.094,
-        bronze,
-      )
-    b.finish(g, silk, false)
-    const lid = group(g, 0, 0.57, -0.421)
-    for (let j = 0; j < 9; j++) {
-      const a = j * 0.349 + 0.175
-      b.box(
-        0,
-        0.256 * sin(a),
-        0.421 + 0.411 * cos(a),
-        1.32,
-        0.102,
-        0.174,
-        j % 2 ? 0x912d28 : 0x7b2122,
-        0,
-        a - pi / 2,
-      )
-      for (let s of [-1, 1])
-        b.box(
-          s * 0.5,
-          0.283 * sin(a),
-          0.421 + 0.441 * cos(a),
-          0.112,
-          0.093,
-          0.176,
-          bronze,
-          0,
-          a - pi / 2,
-        )
-    }
-    for (const s of [-1, 1]) b.put(orb, s * 0.622, 0.072, 0.422, 0.043, 0.189, 0.392, ink)
-    b.finish(lid, silk, false)
+    const g = group(parent, x, 0, z)
+    const { lid, contents } = coffer(g, i)
     const star = mesh(new T.OctahedronGeometry(0.12), glow, g)
     star.scale.y = 1.52
     solids.push([cx + x, cz + z, 0.61, ground + 0.92])
     if (found & (1 << i)) lid.rotation.x = -1.88
-    return { g, star, lid, i }
+    return { g, star, lid, contents, i }
   })
   const button = $('#chest')
   button.onclick = () => {
@@ -357,6 +309,7 @@ function chests(parent) {
       )
         near = c
       c.lid.rotation.x += ((open ? -1.88 : 0) - c.lid.rotation.x) * 0.155
+      c.contents.visible = c.lid.rotation.x < -0.02
       c.star.visible = !open
       c.star.position.y = 1.42 + 0.093 * sin(t * 2.6)
       c.star.rotation.y = t * 1.8
