@@ -27,6 +27,8 @@ test('Both travellers use their own skin tone on the face, neck and ears', async
       male ? 0 : 8,
       'bare fingers',
     )
-    assert.ok(root.getObjectByProperty('material', head))
+    const actual = root.getObjectByName('Face').material
+    assert.equal(actual.map, null)
+    assert.ok(actual.color.equals(body.color))
   }
 })

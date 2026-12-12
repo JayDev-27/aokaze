@@ -1,0 +1,276 @@
+import { T, v, col, mesh, tau, pi, sin, cos, sat, lerp } from './core.js'
+
+// Integrate a chain of angles, then reconstruct constant-length segments.
+// Joint positions are relative to the tie. A turn travels down the chain
+// instead of dragging every strand sideways by the same amount.
+const segments = 9
+export function hairMotion(male) {
+  const length = (male ? 0.91 : 1.44) / segments
+  const pins = Array.from({ length: segments + 1 }, () => v())
+  const joints = Array.from({ length: segments }, () => ({ pitch: 0.19, roll: 0, dp: 0, dr: 0 }))
+  const breeze = new T.Vector4()
+  let wind = 0,
+    side = 0
+  function step(t, dt, speed, flight, turn, bob, tilt, water) {
+    const moving = sat(speed / 9)
+    const flow = Math.max(moving, flight)
+    if (dt <= 0) return
+    const count = Math.max(1, Math.ceil(Math.min(0.1, dt) * 90))
+    const h = Math.min(0.1, dt) / count
+    for (let n = 0; n < count; n++) {
+      wind = lerp(wind, flow, 1 - Math.exp(-10 * h))
+      side = lerp(side, turn, 1 - Math.exp(-13 * h))
+      let pitch = 0.17 + 0.55 * wind + 0.085 * flight + 0.07 * bob + 0.05 * sin(t * 2.7) + 0.16 * water
+      // Bowing brings the head forward. Gravity pulls the tail back down.
+      pitch = Math.max(-0.24, pitch + Math.min(0, tilt + 0.47) * 0.6)
+      let roll = 0.055 * sin(t * 2.08) + 0.036 * sin(t * 3.4) - 0.51 * side
+      for (let i = 0; i < segments; i++) {
+        const j = joints[i],
+          r = (i + 1) / segments
+        const k = 34 - 11 * r
+        const drift = 0.021 * sin(2.4 * t - r * 4) + 0.015 * wind * sin(t * 6 - r * 6)
+        j.dp += ((pitch - j.pitch) * k * k - 1.54 * k * j.dp) * h
+        j.dr += ((roll - j.roll) * k * k - 1.46 * k * j.dr) * h
+        j.pitch += j.dp * h
+        j.roll += j.dr * h
+        pitch = j.pitch * 0.95 + 0.038 * wind + 0.032 * flight + drift
+        roll = j.roll * 0.948 + 0.025 * sin(2.1 * t - 4 * r) + drift
+      }
+    }
+    for (let i = 0; i < segments; i++) {
+      const { pitch, roll } = joints[i]
+      const down = length * cos(pitch)
+      pins[i + 1].set(down * sin(roll), -down * cos(roll), length * sin(pitch)).add(pins[i])
+    }
+    breeze.set(t, wind, side, bob)
+  }
+  step(0, 1 / 120, 0, 0, 0, 0, 0, 0)
+  return { step, pins, breeze, length }
+}
+
+const vertex = `
+attribute vec3 strand;
+attribute vec3 fibre;
+uniform vec3 chain[${segments + 1}];
+uniform vec4 breeze;
+uniform vec3 grip;
+uniform float segmentLength;
+varying vec3 hairTangent;
+varying vec3 comb;
+
+vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
+ float time=breeze.x,wind=breeze.y,turn=breeze.z;
+ float phase=strand.x;
+ float loose=strand.y;
+ float tip=uv.y*uv.y;
+ float wave=sin(time*3.1+phase-uv.y*4.7)+.45*sin(time*6.3+phase*3.-uv.y*8.);
+ if(strand.z>.5){
+   vec3 local=p-grip;
+   if(local.y>=0.)return p;
+   float at=clamp(-local.y/segmentLength,0.,${segments}.0-.00001);
+   int n=int(floor(at));
+   // Blend neighbouring tangents at each joint so the glossy streaks
+   // and the ends of the wisps cross segment boundaries continuously.
+   vec3 prev=chain[n+1]-chain[max(0,n-1)];
+   vec3 next=chain[min(${segments},n+2)]-chain[n];
+   vec3 down=normalize(mix(normalize(prev),normalize(next),fract(at)));
+   vec3 side=normalize(cross(vec3(0.,0.,1.),down));
+   vec3 back=cross(down,side);
+   mat3 frame=mat3(side,-down,back);
+   float flex=smoothstep(0.,1.5,at);
+   surface=mix(surface,frame*surface,flex);
+   axis=mix(axis,frame*axis,flex);
+   vec3 center=mix(chain[n],chain[n+1],fract(at));
+   vec3 offset=vec3(local.x,0.,local.z);
+   p=grip+center+mix(offset,frame*offset,flex);
+   p.x+=flex*tip*(.016+.029*wind)*loose*wave;
+   p+=back*flex*tip*(.01+.035*wind)*loose*cos(phase+time*4.7-uv.y*6.);
+   p+=side*flex*tip*(.015+.021*wind)*sin(phase*4.+uv.y*5.);
+ }else{
+   // Short, face-framing locks lift outwards, clear of eyes and collar.
+   float free=tip*smoothstep(.12,.44,uv.y);
+   float fall=smoothstep(.02,.46,-p.y);
+   float lift=free*wind*fall;
+   p.x+=free*((.003+.007*wind+.013*fall)*loose*wave-turn*(.008+.086*fall));
+   p.x+=sign(p.x)*.051*lift;
+   p.z+=free*wind*(.008+.20*fall)+free*.004*wave;
+   p.y+=lift*.087+free*.007*breeze.w;
+ }
+ return p;
+}
+`
+
+const shading = `
+varying vec3 hairTangent;
+varying vec3 comb;
+uniform float raven;
+`
+function silkHair(motion, male, midnight) {
+  const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+  material.name = 'Strands'
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, {
+      chain: { value: motion.pins },
+      breeze: { value: motion.breeze },
+      segmentLength: { value: motion.length },
+      raven: { value: Number(midnight) },
+      grip: { value: male ? v(0, -0.103, 0.236) : v(0, 0.138, 0.295) },
+    })
+    s.vertexShader =
+      vertex +
+      s.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+   #include <beginnormal_vertex>
+   vec3 direction=fibre;
+   vec3 bent=groom(position,direction,objectNormal);
+   hairTangent=normalize(normalMatrix*direction);
+   comb=vec3(uv,strand.x);
+   `,
+        )
+        .replace('#include <begin_vertex>', 'vec3 transformed=bent;')
+    s.fragmentShader =
+      shading +
+      s.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
+     // Filter subpixel fibres, leaving a broad highlight along each lock.
+     vec3 V=normalize(vViewPosition);
+     vec3 H=normalize(V+normalize(vec3(.47,.72,.56)));
+     float across=dot(normalize(hairTangent),H);
+     float u=comb.x*6.28318+.085*sin(5.*comb.y+comb.z);
+     float f=sin(u*15.)*.14+sin(u*29.+comb.z)*.075+sin(u*47.)*.055;
+     float detail=1.-smoothstep(.018,.16,fwidth(u));
+     float glint=exp(-pow(abs(across+.14+.034*sin(u*4.))*5.3,2.));
+     float veil=exp(-pow(abs(across-.24)*3.85,2.));
+     float facing=clamp(dot(normal,V),0.,1.);
+     float rim=pow(1.-facing,3.);
+     float bands=(.51+.49*facing)*(.83+.17*cos(5.*u)+detail*f);
+     vec3 highlight=mix(vec3(.36,.31,.33),vec3(.114,.13,.19),raven);
+     outgoingLight=(outgoingLight+.13*diffuseColor.rgb)*(1.+detail*f);
+     outgoingLight+=highlight*(glint+.24*veil+.27*rim)*bands;
+     #include <opaque_fragment>`,
+      )
+  }
+  return material
+}
+
+// A transported cross-section stays perpendicular to the direction of
+// growth even where a lock curls over the forehead. Flyaways use separate
+// tapered ribbons sharing the same root and spring motion as their lock.
+export function groom(head, pony, style) {
+  const male = style === 3,
+    player = male || style === 0
+  const motion = hairMotion(male)
+  const pos = [],
+    norm = [],
+    axis = [],
+    color = [],
+    uv = [],
+    attr = [],
+    index = []
+  let id = 0,
+    filaments = 0
+  const p = v(),
+    normal = v(),
+    side = v(),
+    binormal = v(),
+    direction = v(),
+    off = v()
+  function addLock(parent, shade, points, width, depth = width * 0.6) {
+    const tail = parent === pony
+    const path = new T.CatmullRomCurve3(points.map((row) => v(...row)))
+    const rows = tail ? 30 : 17,
+      cols = tail ? 10 : 8
+    const centers = path.getPoints(rows)
+    const seed = ++id * 2.39996
+    const base = col(shade)
+    if (style === 1) base.setHex(shade === 0xd7c7ef ? 0x2e2644 : 0x443859)
+    if (style === 2) base.setHex(shade === 0xd7c7ef ? 0xca6656 : 0xffb770)
+    const strands = player ? (tail ? 7 : width > 0.012 ? 3 : 1) : 0
+    filaments += strands
+    const stride = cols + 1 + strands * 2
+    const loose = 0.62 + 0.35 * sin(17 * seed)
+    side.set(1, 0, 0)
+    for (let j = 0; j <= rows; j++) {
+      const t = j / rows
+      const center = centers[j]
+      direction.subVectors(centers[Math.min(rows, j + 1)], centers[Math.max(0, j - 1)]).normalize()
+      side.addScaledVector(direction, -side.dot(direction)).normalize()
+      binormal.crossVectors(direction, side)
+      p.copy(center)
+      if (tail) p.add(pony.position)
+      const size = (1 - t) ** 0.65 * (0.7 + 0.74 * sin(t * pi)) + 0.003
+      function point(u, offset, lum, phase, flex, connect) {
+        const k = pos.length / 3
+        pos.push(p.x + offset.x, p.y + offset.y, p.z + offset.z)
+        norm.push(normal.x, normal.y, normal.z)
+        axis.push(direction.x, direction.y, direction.z)
+        color.push(base.r * lum, base.g * lum, base.b * lum)
+        uv.push(u, t)
+        attr.push(phase, flex, Number(tail))
+        if (j && connect) index.push(k - stride - 1, k, k - stride, k - stride - 1, k - 1, k)
+      }
+      for (let i = 0; i <= cols; i++) {
+        const a = (i * tau) / cols
+        normal
+          .copy(side)
+          .multiplyScalar(sin(a) / width)
+          .addScaledVector(binormal, cos(a) / depth)
+          .normalize()
+        off
+          .copy(side)
+          .multiplyScalar(sin(a) * width * size)
+          .addScaledVector(binormal, cos(a) * depth * size)
+        point(
+          i / cols,
+          off,
+          0.76 + 0.12 * cos(a * 3 + seed) + 0.11 * sin(a * 5 + seed) + 0.13 * t,
+          seed,
+          loose,
+          i > 0,
+        )
+      }
+      for (let k = 0; k < strands; k++) {
+        const phase = seed + k * 2.4
+        const a = phase + 0.29 * sin(phase * 7 + 4 * t)
+        const spread =
+          size * (1.05 + 0.29 * t) +
+          t * t * (0.64 + 0.5 * cos(phase * 7)) +
+          sin(t * pi) * sin(phase * 2 + t * 4) * 0.28
+        normal.copy(side).multiplyScalar(sin(a)).addScaledVector(binormal, cos(a))
+        const w = (tail ? 0.00245 : 0.0017) * (1 - t ** 3)
+        for (const sign of [-1, 1]) {
+          off
+            .copy(side)
+            .multiplyScalar(sin(a) * width * spread + sign * w * cos(a))
+            .addScaledVector(binormal, cos(a) * depth * spread - sign * w * sin(a))
+            .addScaledVector(direction, t ** 4 * (tail ? 0.1 : 0.024) * sin(phase))
+          point(0.5 + sign * 0.02, off, 1.03 + 0.46 * sin(phase * 5), phase, 1.17, sign > 0)
+        }
+      }
+    }
+  }
+  function finish() {
+    const geo = new T.BufferGeometry()
+    for (const [name, values] of Object.entries({
+      position: pos,
+      normal: norm,
+      color,
+      uv,
+      strand: attr,
+      fibre: axis,
+    })) {
+      geo.setAttribute(name, new T.Float32BufferAttribute(values, name === 'uv' ? 2 : 3))
+    }
+    geo.setIndex(index)
+    geo.computeBoundingSphere()
+    geo.boundingSphere.radius += 1.4
+    const hair = mesh(geo, silkHair(motion, male, male || style === 1), head)
+    hair.name = 'Hair'
+    hair.userData.filaments = filaments
+    return motion
+  }
+  return { addLock, finish }
+}

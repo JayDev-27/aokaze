@@ -3,8 +3,15 @@ export const emotes = ['Wave', 'Bow', 'Cheer', 'Salute', 'Dance', 'Sky dance']
 export function gestureRig(body, chest, head, arms, legs = []) {
   let action = -1,
     time = 0,
+    weight = 0,
     petHeight = 1
   return {
+    get action() {
+      return action
+    },
+    get weight() {
+      return weight
+    },
     play(id, h = 1) {
       petHeight = h
       action = id
@@ -18,6 +25,7 @@ export function gestureRig(body, chest, head, arms, legs = []) {
         life = a === 4 || a === 5 ? 5.5 : 3.1
       if (t > life) action = -1
       const mix = action < 0 ? 0 : smooth(0, 0.37, t) * smooth(life, life - 0.43, t)
+      weight = mix
       const beat = sin(6 * t)
       const reach = smooth(0.39, 1.15, t) * smooth(3.05, 2.52, t) * Number(action === 6)
       const low = 1 - smooth(0.48, 1.96, petHeight)
@@ -98,8 +106,8 @@ export function gestureRig(body, chest, head, arms, legs = []) {
         arm.rotation.x = lerp(arm.rotation.x, lift, mix)
         elbow.rotation.x = lerp(elbow.rotation.x, bend, mix)
         elbow.rotation.z = i * turn * mix
-        hand.rotation.y = i * lerp(0.31, twist, mix)
-        hand.rotation.x = wrist * mix
+        hand.rotation.y = lerp(hand.rotation.y, i * twist, mix)
+        hand.rotation.x = lerp(hand.rotation.x, wrist, mix)
         for (let j = 0; j < fingers.length; j++) {
           fingers[j].rotation.x = (1.5 - j) * 0.12 * open * mix
           fingers[j].rotation.z = -i * (0.15 + 0.065 * sin(t * 2 + j)) * (1 - open * mix)

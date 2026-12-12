@@ -1,4 +1,4 @@
-import { T, grid, mesh, clock, pi, sin, cos, lerp } from './core.js'
+import { T, grid, mesh, clock, pi, sin, cos, lerp, sat } from './core.js'
 
 // Cross sections from chin to crown in head-local millimetres. Width,
 // front and rear depth are independent so the jaw can taper in profile.
@@ -72,6 +72,8 @@ const pigment = `
 varying vec3 skull;
 uniform float seconds;
 uniform float masculine;
+uniform vec4 mood;
+uniform vec2 gaze;
 float bell(vec2 q){return exp(-dot(q,q));}
 float edge(float d,float aa){return 1.-smoothstep(-aa,aa,d);}
 vec3 portrait(vec3 skin){
@@ -80,11 +82,12 @@ vec3 portrait(vec3 skin){
  float x=abs(p.x),y=p.y;
  float aa=clamp(fwidth(p.y)*.54,.35,3.4);
  float t=seconds+m*1.32;
+ float joy=mood.x, focus=mood.y, part=mood.z, rest=mood.w;
 
  if(skull.z> -56.)return skin;
  float face=1.-smoothstep(90.,131.,x);
  float blush=bell(vec2((x-67.)/34.,(y+49.)/21.));
- vec3 color=skin*mix(vec3(1.),vec3(1.015,.744,.77),blush*(1.-m*.45));
+ vec3 color=skin*mix(vec3(1.),vec3(1.015,.744,.77),blush*(1.-m*.45+.26*joy));
  color*=1.-.19*smoothstep(13.,53.,y)-.24*smoothstep(69.,124.,x);
  color*=1.-.17*smoothstep(104.,168.,-y);
  color*=1.-vec3(.068,.12,.11)*bell(vec2((x-13.)/9.,(y+43.)/24.));
@@ -97,13 +100,17 @@ vec3 portrait(vec3 skin){
  color+=vec3(.27,.245,.2)*bell(vec2((p.x+1.)/4.,(nose-2.)/2.9));
  color+=vec3(.08,.061,.054)*bell(vec2((p.x+2.)/3.7,(nose-21.)/16.));
  // Cupid's bow, lip volume, dimples and a slight change in expression.
- float u=x/28.,smile=(3.95-2.9*m+.72*sin(t*1.43))*min(1.,u*u);
+ float u=x/(28.+4.*joy-4.*part),smile=(3.95-2.9*m+.72*sin(t*1.43)+6.3*joy-2.8*focus)*min(1.,u*u);
  float v=y+94.+m*5.-smile;
+ float opening=part*6.7*max(0.,1.-u*u);
+ float line=v+.81*cos(.24*x);
+ v=sign(v)*max(0.,abs(v)-opening);
  float extent=1.-smoothstep(.33,1.09,u);
  float upper=5.+2.*exp(-pow(abs(u-.31)*6.,2.))-.9*exp(-u*u*64.);
  float lip=edge(max(v-upper*extent,-v-8.*extent),aa+1.)*(1.-smoothstep(.71,1.07,u));
  color=mix(color,mix(vec3(.76,.178,.164),vec3(.72,.265,.19),m),lip*(.62+.21*smoothstep(-6.,3.,v)));
- color=mix(color,vec3(.197,.033,.038),edge(abs(v+.81*cos(.24*x))-(1.04-.38*u),aa)*.86*(1.-smoothstep(.83,1.09,u)));
+ color=mix(color,vec3(.197,.033,.038),edge(abs(line)-opening-(1.04-.38*u),aa)*.86*(1.-smoothstep(.83,1.09,u)));
+ color=mix(color,vec3(.97,.87,.77),joy*edge(abs(line-opening*.49)-opening*.4,aa)*smoothstep(1.,3.,opening));
  color+=vec3(.23,.142,.089)*bell(vec2((p.x+3.)/8.,(v+4.2)/1.4));
  color*=1.-.12*bell(vec2(x/17.,(v+14.)/4.));
  // Separate upper and lower lid curves meet on a blink. The iris keeps
@@ -111,20 +118,22 @@ vec3 portrait(vec3 skin){
  float cycle=mod(t+.18*sin(t*1.47),7.83);
  float blink=1.-smoothstep(.014,.115,min(abs(cycle-.3),abs(cycle-4.96)));
  float q=(x-52.)/31.;
- float slope=mix(1.8,4.3,m);
+ blink=max(blink,rest);
+ float slope=mix(1.8,4.3,m)+focus*1.2;
  float eyeY=y+17.-q*slope;
  float curve=pow(max(0.,1.-q*q),.69);
- float lower=(-10.9+2.5*m)*curve;
- float upperLid=mix((15.6-4.5*m)*curve+1.7*curve*q,lower*.66,blink);
- lower*=1.-.34*blink;
+ float lower=(-10.9+2.5*m+3.1*joy+1.7*focus)*curve;
+ float closed=mix(lower*.66,6.5*curve,joy);
+ float upperLid=mix((15.6-4.5*m-3.6*focus+1.1*joy)*curve+1.7*curve*q,closed,blink);
+ lower=mix(lower,closed,blink);
  float socket=bell(vec2(q*.93,(eyeY-8.)/18.));
  color*=1.-vec3(.14,.32,.32)*socket;
  vec3 ink=mix(vec3(.061,.019,.037),vec3(.019,.012,.022),m);
  if(abs(q)<1.48){
   float eye=edge(max((abs(q)-1.)*31.,max(lower-eyeY,eyeY-upperLid)),aa)*(1.-smoothstep(.88,1.,blink));
   vec3 white=mix(vec3(.97,.936,.9),vec3(.568,.46,.5),.7*pow(abs(q),3.)+.72*smoothstep(upperLid-10.,upperLid,eyeY));
-  float glance=1.73*sin(t*.69)+1.15*tanh(5.*sin(t*1.23));
-  vec2 iris=vec2(x-50.8-sign(p.x)*glance,y+15.1-.69*sin(t*.82));
+  float glance=(1.-.64*focus)*(1.43*sin(t*.69)+1.25*tanh(7.*sin(t*1.23)))+gaze.x;
+  vec2 iris=vec2(x-50.8-sign(p.x)*glance,y+15.1-.69*sin(t*.82)-gaze.y);
   vec2 uv=iris/vec2(15.7-2.*m,17.1-2.4*m);
   float r=length(uv);
   float arc=atan(uv.y,uv.x);
@@ -158,6 +167,7 @@ vec3 portrait(vec3 skin){
   color=mix(color,ink,limit*(.29+.24*q)*edge(abs(eyeY-lower+1.)-.83,aa));
   color+=vec3(.18,.11,.095)*limit*bell(vec2(q,(eyeY-lower+3.5)/1.4));
   float brow=13.+(4.+m*2.7)*q-(5.+1.2*m)*q*q-2.4*m+.81*sin(t*1.22);
+  brow+=joy*2.8-focus*3.4+focus*2.6*q+sign(p.x)*gaze.x*.23;
   float arch=(1.-smoothstep(.5,1.22,q))*smoothstep(-1.18,-.82,q);
   float browInk=arch*edge(abs(y-brow)-(2.2+1.42*m)*arch,aa+.25);
   color=mix(color,mix(vec3(.197,.101,.128),ink,m),browInk*.92);
@@ -168,9 +178,9 @@ vec3 portrait(vec3 skin){
 // Keep the albedo and light response identical across face, neck, ears
 // and bare fingers. Only the face has the local feature shader.
 const skins = new Map()
-export function skinMaterial(male, facial = false) {
+export function skinMaterial(male, facial = false, expression) {
   const key = (male ? 'ren' : 'yuna') + (facial ? '-portrait' : '-skin')
-  if (skins.has(key)) return skins.get(key)
+  if (!expression && skins.has(key)) return skins.get(key)
   const material = new T.MeshLambertMaterial({ side: T.DoubleSide })
   material.name = key
   material.color.setRGB(...(male ? [0.93, 0.579, 0.461] : [1, 0.683, 0.562]))
@@ -193,12 +203,21 @@ export function skinMaterial(male, facial = false) {
         )
     } else {
       s.uniforms.seconds = clock
+      s.uniforms.mood = { value: expression?.mood ?? new T.Vector4(0, 0, 0, 0) }
+      s.uniforms.gaze = { value: expression?.gaze ?? new T.Vector2() }
       s.uniforms.masculine = { value: Number(male) }
       s.vertexShader =
-        'varying vec3 skull;\n' +
+        'varying vec3 skull; uniform vec4 mood;\n' +
         s.vertexShader.replace(
           '#include <begin_vertex>',
-          '#include <begin_vertex>\nskull=position*1000.;',
+          `#include <begin_vertex>
+          skull=position*1000.;
+          // Raise cheeks and mouth corners, then drop the jaw as the lips part.
+          float front=1.-smoothstep(-119.,-67.,skull.z);
+          float cheek=exp(-pow(abs(abs(skull.x)-50.)*.029,2.)-pow(abs(skull.y+60.)*.033,2.));
+          float jaw=1.-smoothstep(-146.,-88.,skull.y);
+          transformed.y+=front*(mood.x*cheek*.0036-mood.z*jaw*.006);
+          transformed.z-=front*(mood.x*cheek*.002-mood.z*jaw*.003);`,
         )
       s.fragmentShader =
         pigment +
@@ -219,9 +238,45 @@ export function skinMaterial(male, facial = false) {
     #include <opaque_fragment>`,
     )
   }
-  skins.set(key, material)
+  if (!expression) skins.set(key, material)
   return material
 }
+// Uniforms belong to each actor, even when two characters have the same
+// complexion. A guide waving should never animate the player's face.
 export function portrait(head, male) {
-  return mesh(sculpt(male), skinMaterial(male, true), head)
+  const mood = new T.Vector4(0, 0, 0, 0),
+    gaze = new T.Vector2()
+  const face = mesh(sculpt(male), skinMaterial(male, true, { mood, gaze }), head)
+  face.name = 'Face'
+  return function express(dt, t, run, dash, flight, turn, impact, rise, gesture, swim) {
+    const { action, weight } = gesture
+    const joy = weight * ([0.85, 0.29, 1, 0.12, 0.83, 0.93, 0.94][action] || 0)
+    const focus = sat(
+      0.42 * run + 0.32 * dash + 0.25 * flight + 0.33 * impact + (action === 3 ? 0.65 * weight : 0),
+    )
+    const breath = (0.09 + 0.15 * (0.5 + 0.5 * sin(t * 5.6))) * run + 0.24 * dash
+    const part = swim
+      ? 0
+      : sat(
+          breath +
+            0.26 * rise +
+            0.16 * flight +
+            weight * (action === 2 ? 0.97 : action === 0 ? 0.28 : 0),
+        )
+    const rest =
+      action === 1
+        ? weight
+        : action === 2
+          ? weight * 0.98
+          : action === 6
+            ? weight * 0.26
+            : 0.11 * impact
+    const ease = 1 - Math.exp(-dt * 11)
+    mood.x = lerp(mood.x, sat(joy + 0.23 * flight), ease)
+    mood.y = lerp(mood.y, focus, ease)
+    mood.z = lerp(mood.z, part, ease)
+    mood.w = lerp(mood.w, rest, ease)
+    gaze.x = lerp(gaze.x, -6.4 * turn, 1 - Math.exp(-dt * 21))
+    gaze.y = lerp(gaze.y, 2.2 * rise - 1.6 * impact - (action === 6 ? 5 * weight : 0), ease)
+  }
 }

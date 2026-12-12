@@ -1165,6 +1165,7 @@ function draw(ms) {
     swimming ? smooth(0, 1.25, waterline - p.y) : 0,
     !!climb,
     dt && speed > 0.7 ? clamp(diff(yuna.root.rotation.y - prevYaw) / (dt * 7), -1, 1) : 0,
+    vy,
   )
   const body = yuna.root.children[0]
   body.position.y += heroY - p.y + (swimming ? 0.075 * sin(elapsed * 4) : 0)

@@ -1,3 +1,4 @@
+import { groom } from './hair.js'
 import { portrait, skinMaterial } from './portrait.js'
 import { gestureRig } from './emotes.js'
 import { wing } from './wings.js'
@@ -157,24 +158,6 @@ function loft(parent, c, rows, pleat = 0) {
     c,
   )
 }
-function lock(g, c, points, w, d = w * 0.6) {
-  let curve = new T.CatmullRomCurve3(points.map((p) => v(...p)))
-  return shape(
-    g,
-    grid(12, 21, (u, t) => {
-      let p = curve.getPoint(t),
-        a = u * tau,
-        size = Math.pow(1 - t, 0.61) * (0.68 + sin(t * pi) * 0.72) + 0.004
-      let color = col(c).multiplyScalar(
-        0.72 +
-          0.16 * cos(2 * a) +
-          0.27 * Math.exp(-((t - 0.42) ** 2) * 130) +
-          0.12 * cos(a * 5 + t * 2),
-      )
-      return [p.x + sin(a) * w * size, p.y, p.z + cos(a) * d * size, color]
-    }),
-  )
-}
 function band(g, c, y, w, d, h) {
   return loft(g, c, [
     [y + h / 2, w, d],
@@ -217,8 +200,7 @@ function blossomPin(g, x, y, z) {
   }
   oval(g, 0x064c56, x, y, z - 0.004, 0.016, 0.016, 0.008)
 }
-function headModel(g, male = false) {
-  portrait(g, male)
+function headModel(g, male, lock) {
   const dark = male ? 0x11182a : silver,
     light = male ? 0x333955 : hair
   oval(g, dark, 0, 0.036, 0.046, 0.161, 0.179, 0.151)
@@ -484,7 +466,10 @@ export function makeYuna(style = 0) {
     head = group(chest, 0, 0.661, -0.014),
     pony = group(head, 0, 0.138, 0.159)
   const male = style === 3
-  headModel(head, male)
+  const hairBuilder = groom(head, pony, style)
+  const lock = hairBuilder.addLock
+  const express = portrait(head, male)
+  headModel(head, male, lock)
   head.scale.setScalar(male ? 0.747 : 0.764)
   if (male) {
     root.scale.set(1.035, 1.085, 1.04)
@@ -527,6 +512,7 @@ export function makeYuna(style = 0) {
         rand(0.027, 0.052),
       )
     }
+  const hairFlow = hairBuilder.finish()
   const shade = male ? 0x11233e : 0x321934,
     accent = male ? 0x107588 : wine,
     main = male ? 7 : 0
@@ -803,6 +789,8 @@ export function makeYuna(style = 0) {
     jewel(knee, 0, -0.028, -0.061, 0.017)
     band(knee, gold, -0.361, 0.039, 0.046, 0.008)
     const ankle = group(knee, 0, -0.41, 0)
+    leg.name = i > 0 ? 'Right thigh' : 'Left thigh'
+    ankle.name = i > 0 ? 'Right foot' : 'Left foot'
     legs.push([leg, knee, i, ankle])
     loft(ankle, shade, [
       [0.044, 0.034, 0.043],
@@ -845,6 +833,8 @@ export function makeYuna(style = 0) {
     ])
     const hand = group(elbow, 0, -0.25, 0)
     const fingers = []
+    hand.name = i > 0 ? 'Right hand' : 'Left hand'
+    arm.name = i > 0 ? 'Right arm' : 'Left arm'
     arms.push([arm, elbow, i, hand, fingers])
     hand.rotation.y = i * 0.31
     loft(hand, ink, [
@@ -1143,42 +1133,73 @@ export function makeYuna(style = 0) {
     cycle = 0,
     run = 0,
     air = 0,
-    bank = 0
+    bank = 0,
+    dash = 0,
+    impact = 0,
+    compression = 0,
+    rise = 0,
+    lastFall = 0
   return {
     root,
     emote: gestures.play,
-    update(t, dt, speed, jump, glide, swim = false, submerged = 0, climbing = false, turn = 0) {
+    update(
+      t,
+      dt,
+      speed,
+      jump,
+      glide,
+      swim = false,
+      submerged = 0,
+      climbing = false,
+      turn = 0,
+      vertical = 0,
+    ) {
       const ease = 1 - Math.exp(-dt * 14)
       run = lerp(run, sat(speed / 5), ease)
       air = lerp(air, Number(jump), ease)
       bank = lerp(bank, turn, 1 - Math.exp(-dt * 8))
-      const dash = sat((speed - 4) / 5)
-      const pace = 5.8 + 4.6 * run + 3.3 * dash
+      dash = lerp(dash, sat((speed - 4) / 5), ease)
+      // A short compression and a slower release on contact. Only airborne
+      // descent can trigger it, so walking down stairs stays smooth.
+      if (!jump && lastFall > 0) impact = lastFall
+      lastFall = jump && !swim && !climbing ? sat(0.12 - vertical * 0.098 + (glide ? 0.26 : 0)) : 0
+      compression = lerp(compression, impact, 1 - Math.exp(-dt * 25))
+      impact *= Math.exp(-dt * 8)
+      rise = lerp(rise, jump && !swim ? sat(vertical / 7) : 0, ease)
+      const breath = sin(t * (male ? 1.68 : 1.92)) * (1 - run) * (1 - air)
+      const pace = (male ? 5.6 : 5.9) + 4.65 * run + 3.3 * dash
       cycle = (cycle + dt * pace) % tau
       wingSpread = lerp(wingSpread, Number(glide), 1 - Math.exp(-dt * 15))
       const stride = -sin(cycle) * run * (1 - air)
       const sway = cos(cycle) * run * (1 - air)
-      body.rotation.y = 0.102 * (1 - run) * (1 - air) - 0.105 * stride
-      body.rotation.z = -0.019 * sway - bank * (0.11 + 0.19 * wingSpread)
-      body.position.x = 0.027 * sway
+      body.rotation.y = 0.102 * (1 - run) * (1 - air) + 0.105 * stride
+      body.rotation.z = -0.029 * sway + bank * (0.13 + 0.23 * wingSpread)
+      chest.position.y = 0.005 * breath - 0.013 * compression
+      chest.position.z = -0.004 * breath
+      body.position.x = 0.023 * sway + 0.008 * sin(t * 0.93) * (1 - run) * (1 - air)
       chest.rotation.z = 0.02 * sin(t * 0.93) * (1 - run) + 0.04 * stride
-      head.rotation.z = 0.021 * cos(t * 1.2) - 0.03 * stride + 0.057 * bank
+      head.rotation.z = 0.021 * cos(t * 1.2) - 0.03 * stride - 0.085 * bank
       body.position.y =
         0.924 +
-        0.005 * sin(2 * t) * (1 - run) +
-        (1 - air) * run * (-0.046 + (0.048 + dash * 0.038) * sin(cycle) ** 2)
-      chest.rotation.x = -0.17 * run - 0.1 * dash - 0.24 * wingSpread
-      chest.rotation.y = stride * 0.24 - 0.041 * (1 - run) + 0.083 * bank
+        0.003 * breath -
+        0.128 * compression +
+        (1 - air) * run * (-0.049 + (0.046 + dash * 0.034) * sin(cycle) ** 2)
+      chest.rotation.x =
+        -0.16 * run -
+        0.101 * dash -
+        0.195 * wingSpread -
+        0.23 * compression -
+        0.057 * rise -
+        0.016 * breath
+      chest.rotation.y =
+        -stride * (male ? 0.255 : 0.218) -
+        0.041 * (1 - run) +
+        0.11 * bank +
+        0.024 * sin(t * 1.23) * (1 - run)
       head.rotation.y =
-        -0.073 * (1 - run) - stride * 0.12 + 0.1 * sin(t * 1.17) * (1 - run) + 0.27 * bank
-      head.rotation.x = 0.138 * run + 0.13 * wingSpread + 0.027 * sin(t * 1.8)
-      pony.rotation.z = 0.105 * sin(t * 2.66) + 0.16 * run * sin(cycle - 0.59) + 0.09 - 0.23 * bank
-      pony.rotation.x =
-        -0.57 * run +
-        0.11 * sin(t * 2.8) -
-        0.21 -
-        0.25 * wingSpread +
-        0.07 * run * sin(2 * cycle - 0.86)
+        -0.073 * (1 - run) + stride * 0.12 + 0.1 * sin(t * 1.17) * (1 - run) + 0.27 * bank
+      head.rotation.x =
+        0.137 * run + 0.34 * wingSpread + 0.13 * compression + 0.19 * rise + 0.023 * sin(t * 1.8)
       skirt.rotation.x = -0.17 * run
       skirt.scale.z = 1 + 0.57 * run + 0.36 * air
       skirt.rotation.z = 0.024 * sin(t * 2.6) + 0.036 * stride - 0.084 * bank
@@ -1192,7 +1213,13 @@ export function makeYuna(style = 0) {
         const forward =
           -Math.sign(phase) * Math.min(abs(phase), contact) * Math.min(0.6, speed / pace) * (1 - lift) -
           0.21 * run * lift
-        const down = body.position.y - 0.073 - (0.12 + 0.18 * run + 0.079 * dash) * lift * sat(speed)
+        const push = run * sat(phase / contact) * Math.max(0, 1 - lift)
+        const down =
+          body.position.y -
+          0.073 +
+          i * 0.087 * sin(body.rotation.z) -
+          (0.12 + 0.18 * run + 0.079 * dash) * lift * sat(speed) -
+          0.04 * push
         const bend = Math.acos(
           Math.max(
             -1,
@@ -1202,24 +1229,45 @@ export function makeYuna(style = 0) {
         const hip = Math.atan2(forward, down) + Math.atan2(0.41 * sin(bend), 0.441 + 0.41 * cos(bend))
         leg.rotation.x = lerp(
           hip + (1 - run) * i * 0.044,
-          i > 0 ? 0.54 - 0.22 * wingSpread : -0.27,
+          (i > 0 ? 0.46 + 0.32 * rise : -0.22) -
+            wingSpread * (i > 0 ? 0.31 : 0.12) +
+            0.09 * i * bank +
+            0.054 * sin(t * 2.6 + i) * wingSpread,
           air,
         )
-        knee.rotation.x = lerp(-bend, -0.63, air)
-        ankle.rotation.x = lerp(bend - hip - 0.63 * lift * run, -0.23, air)
+        knee.rotation.x = lerp(-bend, -0.62 - 0.37 * rise + 0.27 * wingSpread - 0.09 * i * bank, air)
+        ankle.rotation.x = lerp(
+          bend - hip - 0.63 * lift * run - 0.29 * push,
+          -0.28 - 0.19 * wingSpread,
+          air,
+        )
       }
-      for (let [a, b, i] of arms) {
+      for (let [a, b, i, hand] of arms) {
         a.rotation.z = lerp(
           a.rotation.z,
-          i * (glide ? 1.27 : jump ? 0.78 : 0.164 + 0.034 * sin(t * 1.67 + i) + 0.074 * run),
+          i *
+            (glide
+              ? 1.19 + 0.071 * sin(2.63 * t + i * 0.23) - i * 0.21 * bank
+              : jump
+                ? 0.72 + 0.17 * rise * i
+                : 0.164 + 0.034 * sin(t * 1.67 + i) + 0.074 * run + 0.25 * compression),
           1 - Math.exp(-dt * 14),
         )
         a.rotation.x = lerp(
-          -i * stride * (0.65 + 0.22 * dash) - 0.22 * run + (1 - run) * (-0.065 + 0.076 * i),
-          -0.32,
+          -i * stride * (0.61 + 0.19 * dash) -
+            0.32 * run +
+            (1 - run) * (-0.065 + 0.076 * i) +
+            0.16 * compression,
+          -0.31 + 0.16 * i * bank + 0.24 * i * rise,
           air,
         )
-        b.rotation.x = 0.185 + (0.78 + 0.19 * dash - 0.13 * i * stride) * run * (1 - air)
+        b.rotation.x =
+          0.185 +
+          (0.75 + 0.21 * dash - 0.18 * i * stride) * run * (1 - air) +
+          0.21 * rise +
+          0.12 * wingSpread
+        hand.rotation.x = -0.19 * run + 0.085 * i * sway - 0.12 * wingSpread
+        hand.rotation.y = i * (0.31 + 0.22 * run + 0.67 * wingSpread)
       }
       tails.forEach((s, j) => {
         s.rotation.x =
@@ -1267,7 +1315,17 @@ export function makeYuna(style = 0) {
         }
       }
       gestures.step(dt, speed > 0.38 || jump || swim || glide, swim && submerged < 0.1 && speed < 0.38)
-      if (glide) head.rotation.x += 0.19
+      express(dt, t, run, dash, wingSpread, bank, compression, rise, gestures, swim)
+      hairFlow.step(
+        t,
+        dt,
+        speed,
+        wingSpread,
+        bank,
+        run * (1 - air) * sin(2 * cycle - 0.86),
+        body.rotation.x + chest.rotation.x + head.rotation.x,
+        submerged,
+      )
       mount.visible = wingSpread > 0.035
       mount.scale.setScalar(wingSpread)
       for (let [w, i] of wings) {
