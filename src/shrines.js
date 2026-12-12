@@ -1,3 +1,4 @@
+import { hallScale } from './stairs.js'
 import { houseStyle, finial } from './housecraft.js'
 import { cliffs } from './falls.js'
 import { roofs, roofPoint } from './roofs.js'
@@ -108,6 +109,8 @@ function lamp(x, y, z, r) {
 function gate(x, y, z, s) {
   for (let i of [-1, 1]) {
     let X = x + i * 2.5 * s
+    const foot = Math.min(y - 0.45 * s, height(X, z) - 0.62 * s)
+    b.rod(X, foot, z, X, y + 0.11 * s, z, 0.42 * s, 0x494056, 0.86, 14)
     b.rod(X, y - 0.75, z, X - i * 0.24 * s, y + 5.65 * s, z, 0.27 * s, red, 0.81, 16)
     for (let [a, h, r, c] of [
       [-0.44, 1.04, 0.36, dark],
@@ -278,7 +281,7 @@ function layer(x, y, z, s, top, fancy, entry, style) {
   }
 }
 function pagoda(x, y, z, s, n = 1, sky = false) {
-  s = Math.max(s, n > 1 ? 1 : 0.73)
+  s = hallScale(s, n)
   const sy = Math.max(0.975, s)
   const style = houseStyle(halls.length, n)
   groundFloor(b, x, y, z, s, sy, sky, n, style)

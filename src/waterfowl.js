@@ -121,13 +121,20 @@ export function waterfowl() {
       if (!root.visible) continue
       const q = root.position
       const d = hypot(q.x - p.x, q.z - p.z)
-      const alert = Math.abs(p.y) < 1.56 && d < 1.33 + radius
+      const pet = encounter.petting(root)
+      const follow = encounter.follows(root)
+      const alert = !pet && Math.abs(p.y) < 1.56 && d < (follow ? 0.49 : 1.33) + radius
       const forage = Math.max(0, sin(t * 0.74 + i * 2)) ** 12
       const pace = encounter.greeting(root) && !alert ? 0 : (type ? 0.235 : 0.16) * (1 - 0.87 * forage)
       bird.angle += dt * pace
       const a = bird.angle
       let dx = x + rx * cos(a) - q.x,
         dz = z + rz * sin(a) - q.z
+      if (follow || pet) {
+        const gap = Math.max(0, d - radius - (pet ? 0.34 : 1.24))
+        dx = ((p.x - q.x) * gap) / Math.max(0.01, d)
+        dz = ((p.z - q.z) * gap) / Math.max(0.01, d)
+      }
       if (alert) {
         const side = i % 2 ? 1 : -1
         dx = q.x - p.x + 0.48 * side * (q.z - p.z)
@@ -142,7 +149,10 @@ export function waterfowl() {
         dx += push * ox
         dz += push * oz
       }
-      const step = Math.min(1, (dt * (alert ? 2.38 : pace * 5.8)) / Math.max(0.001, hypot(dx, dz)))
+      const step = Math.min(
+        1,
+        (dt * (alert ? 2.38 : pet ? 3.4 : follow ? 5.45 : pace * 5.8)) / Math.max(0.001, hypot(dx, dz)),
+      )
       const moveX = dx * step,
         moveZ = dz * step
       const safe = (u, w) =>
@@ -154,8 +164,8 @@ export function waterfowl() {
         Z = q.z
       const fly = sat((snow.value - 0.29) * 3.9)
       q.y = 0.01 + fly * 0.1
-      const angle = Math.atan2(dx, dz) - root.rotation.y
-      if (hypot(dx, dz) > 0.025)
+      const angle = (pet ? Math.atan2(p.x - q.x, p.z - q.z) : Math.atan2(dx, dz)) - root.rotation.y
+      if (pet || hypot(dx, dz) > 0.025)
         root.rotation.y += Math.atan2(sin(angle), cos(angle)) * (1 - Math.exp(-dt * (alert ? 9 : 4)))
       const joy = encounter.visit(root, type ? 'duck' : 'swan', root.scale.y * 1.06)
       ring.visible = fly < 0.67

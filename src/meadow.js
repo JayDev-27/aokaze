@@ -1,6 +1,6 @@
 import { T, scene, geometry, clock, col, noise, sin, cos, tau, fb } from './core.js'
 import { height, soil, trail, bridge, lotAt, grassColor } from './land.js'
-import { zones, region, caldera } from './range.js'
+import { zones, region, caldera, inCourtyard } from './range.js'
 import { snow } from './climate.js'
 // A moving set of tiles keeps bent, ridged blades close to the camera.
 export function grassPatch() {
@@ -73,7 +73,7 @@ export function grassPatch() {
       const x = (i + rand()) * size,
         z = (j + rand()) * size,
         y = soil(x, z)
-      if (y < 0.16) continue
+      if (y < 0.16 || inCourtyard(x, z)) continue
       const id = region(x, z)
       if (id < 0 && (lotAt(x, z, 0.25) || bridge(x, z) || trail(x, z) < 0.46)) continue
       if (id >= 0 && (caldera(x, z) < 49 || rand() > [0.1, 0.87, 0.94, 0.83, 1, 0.92, 0.08, 0.07][id]))

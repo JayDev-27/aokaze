@@ -68,7 +68,7 @@ export function sky() {
       depthWrite: false,
       uniforms: { lunar: { value: moonMap() }, sky: { value: clouds }, time: clock, ...conditions },
       vertexShader: `varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*viewMatrix*vec4(position+cameraPosition,1.);}`,
-      fragmentShader: `varying vec3 d;uniform sampler2D sky,lunar;uniform float time,dusk,night,cloud;
+      fragmentShader: `varying vec3 d;uniform sampler2D sky,lunar;uniform float time,dusk,night,cloud,snow;
   void main(){vec3 r=normalize(d);float a=atan(r.x,-r.z);float u=a/3.14159265+.5+.128*sin(a)+time*.00064;
   float h=asin(r.y);float f=abs(fract(u*.5)*2.-1.);
   vec3 c=texture2D(sky,vec2(f,clamp(h*1.71+.065,.001,.999))).rgb;
@@ -100,6 +100,39 @@ export function sky() {
   
   c=mix(c,dark,night);
   c=mix(c,vec3(.56,.64,.72)*(.7+c.r*.39)*(1.-.73*night),cloud*.87);
+ // Two folded curtains in spherical coordinates, with fine vertical rays.
+  if(snow>.005 && h>.035){
+    float fade=smoothstep(.04,.21,h)*(1.-smoothstep(.77,1.32,h));
+    for(int i=0;i<2;i++){
+      float k=float(i),t=time*.12+k*4.2;
+      float phase=a+.09*sin(a*4.+t)+.034*sin(a*7.-t);
+      float base=.28+.18*k+.083*sin(phase*3.+t)+.061*sin(phase*6.-t);
+      float y=h-base;
+      float folds=.61+.26*sin(phase*13.+t)+.13*sin(phase*32.);
+      float rays=.81+.12*sin(phase*115.+t)+.07*cos(phase*267.-t);
+      vec3 light=mix(vec3(.07,1.,.66),vec3(.51,.23,.96),smoothstep(.01,.26,y)+.11*k);
+      float band=smoothstep(-.04,.025,y)*exp(-max(y,0.)*6.);
+      c+=light*fade*snow*folds*rays*band*(.48+.75*night);
+    }
+  }
+  if(night>.01 && h>.04){
+    // Stagger two showers around the horizon. Wrap longitude at the seam.
+    for(int i=0;i<2;i++){
+      float t=time*.4+float(i)*.5;
+      float cycle=floor(t),p=fract(t)*2.65;
+      if(p<1.){
+        float seed=cycle*13.17+float(i)*4.71;
+        float az=seed+.61*p;
+        float x=mod(a-az+1.047198,2.094395)-1.047198;
+        float y=h-(.52+.17*sin(seed)-.33*p);
+        float along=clamp((.61*x-.33*y)/.481,-.5,0.);
+        float dist=length(vec2(x,y)-along*vec2(.61,-.33));
+        float tail=exp(-dist*520.)*pow(1.+along*2.,1.7);
+        float head=exp(-length(vec2(x,y))*153.);
+        c+=night*vec3(.77,.91,1.)*(tail+head*1.8)*smoothstep(0.,.16,p)*(1.-smoothstep(.63,1.,p));
+      }
+    }
+  }
  gl_FragColor=vec4(c,1.);}`,
     }),
   )

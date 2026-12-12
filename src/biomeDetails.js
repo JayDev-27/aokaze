@@ -1,5 +1,5 @@
 import { T, scene, Batch, grid, geometry, col, tau, cos, sin } from './core.js'
-import { rangeHeight, locate, caldera } from './range.js'
+import { rangeHeight, locate, caldera, inCourtyard } from './range.js'
 import { snow } from './climate.js'
 
 // One reusable model per patch type. Ground the base of every instance
@@ -199,7 +199,7 @@ export function biomeDetails(zone) {
         ? locate(zone, 194 + random() * 21, (j % 2 ? 1 : -1) * (2.8 + random() * 11))
         : locate(zone + (random() - 0.5) * 0.93, 183 + random() * 61)
       const y = rangeHeight(x, z)
-      if (y < 0.45 || caldera(x, z) < 26) continue
+      if (inCourtyard(x, z) || y < 0.45 || caldera(x, z) < 26) continue
       const slope = Math.hypot(
         rangeHeight(x + 0.36, z) - rangeHeight(x - 0.36, z),
         rangeHeight(x, z + 0.36) - rangeHeight(x, z - 0.36),

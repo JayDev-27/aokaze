@@ -27,7 +27,10 @@ Explore the lake and shrine town as Yuna or Ren. The east road goes up through C
 | Glide | Jump again in midair | Jump again in midair |
 | Ascend after unlocking free flight | Hold Space while flying | Hold jump |
 | Descend after unlocking free flight | Hold Shift while flying | Hold wind button |
-| Greet an animal | E when close | Tap Wave or Bow |
+| Pet an animal or use a quest item | E when close | Tap the prompt |
+| Ask an animal to follow | F | Follow me |
+| Release your companion | X | Release |
+| Greet an animal | R when close | Tap Wave or Bow |
 | Talk to a nearby guide | E | Tap the talk prompt |
 | Map | M | Tap the minimap or choose Pause → Adventure → World map |
 | Emotes | H for the menu or 1–6 | Tap the smile button |
@@ -53,7 +56,7 @@ Choose **Pause → Adventure → Sky Palace Falls** or approach any of the nine 
 
 Open the map and select **Temples** to zoom into town. Pan by dragging and zoom with the wheel, two fingers or the plus and minus controls. Select a red floor marker, then **Travel** to arrive at the south entrance. The tallest tower is the five-storey Sky Palace in the north. Tap an empty place on the map to pin a waypoint and see its distance. The line to the pin also appears on the minimap. Open the map and tap × beside the pin name to remove it.
 
-The 44 residences share structural layouts and have individual names, facades, tile finishes and screen paintings. Zoom in further to see single-storey markers. The 25 multi-storey buildings have 36 upper floors between them. The first flight is on the right as you enter. Walk up to the rear landing, cross to the other flight and turn back toward the windows. Use the reverse route to descend. The optional Upstairs and Downstairs buttons walk the same route. Moving manually takes control back. The camera changes to first person in tight spaces. Jump and glide are disabled inside towers.
+The 44 residences share structural layouts and have individual names, facades, tile finishes and screen paintings. Zoom in further to see single-storey markers. The 25 multi-storey buildings have 36 upper floors between them. The first flight is on the right as you enter. Walk up to the rear landing, cross to the other flight and turn back toward the windows. Use the reverse route to descend. The optional Upstairs and Downstairs buttons walk the same route. Moving manually takes control back. The camera changes to first person in tight spaces. Press Space or tap the jump arrow for a short indoor jump. Gliding resumes outside.
 
 There are five folded gold cranes hidden around the world. Approach one and press E. Check the emote menu for your collection count. Finding them all unlocks Sky dance. Crane discoveries save in browser storage when available. Restart adventure clears the cranes, blossom charms and main quest. Talk to Mio near the bridge for a hint.
 
@@ -76,7 +79,24 @@ Open the map with **M** or tap the minimap. Select a fast travel destination by 
 | West | Desert | Fennecs digging near prickly pears and layered sandstone |
 | Northwest | Volcano | Fire salamanders basking among basalt columns and glowing crystals |
 
-Approach slowly. Animals wander, pause to feed or rest, and move away if you crowd them. Ducks and swans paddle around swimmers. Stop near a rabbit, fox, deer, salamander or waterbird and press **E** or tap the greeting. Your character turns to wave or bow. Watch for the animal’s reply and a little heart. Try the rabbit just downhill from the starting point.
+Approach slowly. Animals wander, pause to feed or rest, and move away if you crowd them. Ducks and swans paddle around swimmers. Stop near the rabbit just downhill from the starting point and press **E** or tap **Pet rabbit**. After the heart fades, press **F** or tap **Follow me**. One animal can follow at a time during your session. Land companions wait at water and regroup on safe ground after fast travel. Ducks and swans follow in their local waters. Use **X** or **Release** to let a companion roam again.
+
+### Eight mountain seals
+
+Walk into the landmark facing each fast travel point. Read its ledger, follow the arrow and distance in the quest panel, then return to the ledger for your seal. Earned seals appear as check marks on the travel menu and save in your browser. Collect all eight for the **Keeper of the Isles** title.
+
+| Biome | Landmark | Quest |
+| --- | --- | --- |
+| Snow | Frost Lodge | Light three beacons for the arctic foxes. |
+| Alpine tundra | Star Observatory | Ring the bells in the order low, high, middle, high. |
+| Subalpine | Antler Shrine | Find a stag and pet it. |
+| Forest | Canopy Library | Collect redcaps for the field guide. |
+| Grassland | Amber Mill | Run through three rings in 14 seconds. The timer starts at the first ring. |
+| Foothills | Plum Teahouse | Gather plum blossom, spring water and tea leaves. |
+| Desert | Mirage Court | Turn the three sun mirrors into alignment. |
+| Volcano | Cinder Forge | Collect ore, stoke the coals and quench the steel. |
+
+Watch for shooting stars at night. Select **Night** and **Snow** in Settings to see the aurora.
 
 Lava flows are visual and safe to cross. Weather controls still affect the whole world. Look below the Sky Palace for the twin falls. Seven more falls descend from the smaller islands.
 

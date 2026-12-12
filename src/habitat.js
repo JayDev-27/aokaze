@@ -1,6 +1,6 @@
 import { sin, cos, hypot, tau, lerp, sat, solids } from './core.js'
 import { soil, lotAt, bridge } from './land.js'
-import { locate } from './range.js'
+import { locate, inCourtyard } from './range.js'
 
 // Body radius, walking speed, escape speed, roaming radius, foraging activity.
 const habits = [
@@ -82,7 +82,7 @@ export function resident(species, x, z, id) {
 }
 
 function footing(a, x, z) {
-  if (bridge(x, z) || lotAt(x, z, a.radius)) return NaN
+  if (inCourtyard(x, z, -2) || bridge(x, z) || lotAt(x, z, a.radius)) return NaN
   const y = soil(x, z)
   if (y < 0.26) return NaN
   for (const [u, w, r, h] of a.obstacles) {
@@ -229,4 +229,78 @@ export function avoidAnimals(p, x, z, contacts) {
     z += excess * (nz - 0.53 * side * nx)
   }
   return [x, z]
+}
+
+// Refresh the neighbourhood when travelling beyond the home patch.
+function refreshObstacles(a, x, z) {
+  if (a.scanX != null && hypot(a.scanX - x, a.scanZ - z) < 8) return
+  a.scanX = x
+  a.scanZ = z
+  a.obstacles = solids.filter(([u, w, r]) => hypot(u - x, w - z) < a.range + 25 + r)
+}
+
+export function accompany(a, p, dt, nearby, pet = false) {
+  let d = hypot(p.x - a.x, p.z - a.z)
+  // Wait at water, sheer drops and elevated buildings. Only regroup on land.
+  const dry = soil(p.x, p.z) > 0.2 && Math.abs(soil(p.x, p.z) - p.y) < 0.54
+  if (!pet && dry && (d > 16 || a.stalled > 2.6)) {
+    refreshObstacles(a, p.x, p.z)
+    for (let j = 0; j < 32; j++) {
+      const angle = j * 2.4 + (p.heading || 0)
+      const r = 2.3 + j * 0.069
+      const x = p.x + sin(angle) * r,
+        z = p.z + cos(angle) * r
+      const y = footing(a, x, z)
+      if (
+        !Number.isFinite(y) ||
+        Math.abs(y - p.y) > 1.45 ||
+        nearby.some((b) => b !== a && hypot(b.x - x, b.z - z) < a.radius + b.radius)
+      )
+        continue
+      Object.assign(a, { x, y, z, speed: 0, stalled: 0 })
+      d = r
+      break
+    }
+  }
+  refreshObstacles(a, a.x, a.z)
+  const angle = Math.atan2(p.x - a.x, p.z - a.z)
+  const turn = delta(angle, a.heading)
+  a.heading += Math.sign(turn) * Math.min(Math.abs(turn), dt * 8)
+  a.mode = pet ? 'pet' : 'follow'
+  a.focus = lerp(a.focus, 1, 1 - Math.exp(-8 * dt))
+  a.rest *= Math.exp(-dt * 10)
+  const spacing = pet ? a.radius + 0.43 : a.radius + 1.13
+  const gap = d - spacing
+  const target =
+    (!dry && !pet) || gap < 0.05
+      ? 0
+      : Math.min(pet ? 3.6 : 10.6, gap * (pet ? 6 : 3.5)) * sat(2 - Math.abs(turn))
+  a.speed = lerp(a.speed, target, 1 - Math.exp(-dt * 11))
+  const stride = Math.min(Math.max(0, gap), a.speed * dt)
+  if (stride < 0.0001) {
+    a.speed = 0
+    if (gap < 0.15) a.stalled = 0
+    return
+  }
+  for (const s of [0, 0.52, -0.52, 1, -1, 1.44, -1.44]) {
+    const bearing = angle + s
+    const x = a.x + sin(bearing) * stride,
+      z = a.z + cos(bearing) * stride
+    const y = footing(a, x, z)
+    if (!Number.isFinite(y) || Math.abs(a.y - y) > stride * 0.99 + 0.011) continue
+    if (nearby.some((b) => b !== a && hypot(b.x - x, b.z - z) < a.radius + b.radius)) continue
+    a.stalled = Math.abs(s) > 1 ? (a.stalled || 0) + dt : 0
+    Object.assign(a, { x, y, z })
+    a.phase += stride * (a.species === 2 ? 4.6 : 6.7)
+    return
+  }
+  a.stalled = (a.stalled || 0) + dt
+  a.speed = 0
+}
+
+export function release(a) {
+  a.homeX = a.goalX = a.x
+  a.homeZ = a.goalZ = a.z
+  a.timer = a.speed = a.stalled = 0
+  a.mode = 'roam'
 }

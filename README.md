@@ -22,7 +22,9 @@
 Start on the shrine trail as **Yuna** or **Ren**. Collect five gold wind sigils in any order, then pass through the north gate. Your first flight takes you to the Sky Palace. From there, six more sigils are scattered across the floating islands.
 
 - **Follow the dragons.** Press **G** to visit Vermilion and Azure at any point. Both guardians are friendly.
-- **Look upstairs.** Explore 44 buildings and find five folded cranes to unlock a secret dance.
+- **Look upstairs.** Search 44 residences for five folded cranes to unlock a secret dance.
+- **Earn eight seals.** Read the ledger in each mountain lodge. Ring the bells at Star Observatory, race through the rings at Amber Mill and light the Frost Lodge beacons.
+- **Make a friend.** Pet the rabbit downhill from the starting trail and ask it to follow you.
 - **Chase the seasons.** Cross the lake on foot when it freezes, then return on a clear day to swim through the reef.
 - **Take the long way up.** Hold **Space** beside any of the nine waterfalls to climb to its source before you unlock flight.
 
@@ -62,7 +64,9 @@ Play in landscape. Move with your left thumb and swipe with your right to look a
 | Look around | Right-drag or use the arrow keys | Drag |
 | Jump, glide or climb | **Space** | Jump arrow |
 | Dive and surface | **Q** and **Space** | Dive and jump |
-| Interact | **E** | Tap the prompt |
+| Interact or pet | **E** | Tap the prompt |
+| Follow or release | **F** nearby or **X** to release | Follow me or Release |
+| Wave or bow to wildlife | **R** | Wave or Bow |
 | Map and fast travel | **M** | Minimap |
 | Change character | **C** | Portrait |
 | Fullscreen | **V** | Fullscreen icon where supported |

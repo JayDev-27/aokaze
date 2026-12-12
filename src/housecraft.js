@@ -1,5 +1,5 @@
 import { T, pi, tau, sin, cos, noise, paint, Batch, group, scene, col } from './core.js'
-import { rise } from './stairs.js'
+import { rise, entranceSteps } from './stairs.js'
 import { seasons } from './climate.js'
 
 // A residence keeps the same timber, tile glaze and crest on every storey.
@@ -240,11 +240,9 @@ export function detailHall(h, style, screen) {
   for (let h of [0.64, 0.81, 2.36, 2.61]) b.box(0, h, -2.952, 5.61, 0.068, 0.116, wood)
   b.put(ring, 0, 1.58, -3.04, 0.738, 0.738, 0.48, red)
   b.put(ring, 0, 1.58, -3.062, 0.669, 0.669, 0.38, gold)
-  for (let j = 0; j < 3; j++) {
-    const w = 2.3 + j * 0.131
-    b.box(0, 0.296 - j * 0.11, 3.735 + j * 0.32, w, 0.035, 0.071, wood)
-    for (const d of [-1, 1])
-      b.box(d * (w * 0.5 - 0.089), 0.299 - j * 0.11, 3.59 + j * 0.32, 0.064, 0.033, 0.31, gold)
+  for (const { width: w, top, z } of entranceSteps) {
+    b.box(0, top - 0.0115, z + 0.145, w, 0.035, 0.071, wood)
+    for (const d of [-1, 1]) b.box(d * (w * 0.5 - 0.089), top - 0.0085, z, 0.064, 0.033, 0.31, gold)
   }
   crest(b, 0, 2.858, 3.166, 0.204, style)
   b.finish(frame, beamMat, false)

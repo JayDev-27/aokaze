@@ -1,3 +1,4 @@
+import { portrait, skinMaterial } from './portrait.js'
 import { gestureRig } from './emotes.js'
 import { wing } from './wings.js'
 import {
@@ -27,7 +28,6 @@ const cream = 0xfff7ef,
   navy = 0x252043,
   ink = 0x19162e,
   gold = 0xf2b961,
-  skin = 0xffdec6,
   jade = 0x55eadb
 function silk() {
   let m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
@@ -123,6 +123,7 @@ function cord(g, c, path, r = 0.004) {
   )
 }
 function shape(parent, g, c) {
+  if (c?.isMaterial) return mesh(g, c, parent)
   if (!g.attributes.color) {
     let a = [],
       color = col(c)
@@ -150,9 +151,10 @@ function loft(parent, c, rows, pleat = 0) {
         x + w * f * sin(a),
         y + pleat * 0.15 * cos(16 * a) * t,
         z + d * f * cos(a),
-        typeof c === 'function' ? c(a, t, j) : c,
+        typeof c === 'function' ? c(a, t, j) : c?.isMaterial ? undefined : c,
       ]
     }),
+    c,
   )
 }
 function lock(g, c, points, w, d = w * 0.6) {
@@ -208,10 +210,6 @@ function blossom(g, x, y, z, r) {
   }
   oval(g, gold, x, y, z + 0.008, r * 0.32, r * 0.32, r * 0.32)
 }
-// The two portraits share a UV sheet. The narrow projection keeps eyes off the temples.
-const faces = new T.TextureLoader().load('./faces.jpg')
-faces.colorSpace = T.SRGBColorSpace
-faces.anisotropy = 4
 function blossomPin(g, x, y, z) {
   for (let j = 0; j < 8; j++) {
     const a = (j * pi) / 4
@@ -220,92 +218,7 @@ function blossomPin(g, x, y, z) {
   oval(g, 0x064c56, x, y, z - 0.004, 0.016, 0.016, 0.008)
 }
 function headModel(g, male = false) {
-  const f = grid(112, 76, (u, t) => {
-    const a = tau * u,
-      b = pi * t,
-      front = Math.max(0, -cos(a)),
-      jaw = sat((t - 0.56) * 2.38)
-    const nose = Math.exp(-((t - 0.61) ** 2) * 575) * front ** 72
-    const bridge = Math.exp(-((t - 0.564) ** 2) * 130) * front ** 96
-    const mouth = Math.exp(-((t - 0.657) ** 2) * 840) * front ** 20
-    const socket = Math.exp(-((t - 0.523) ** 2) * 380 - (Math.abs(a - pi) - 0.393) ** 2 * 16)
-    const cheek = Math.exp(-((t - 0.59) ** 2) * 120)
-    const x = sin(a) * 0.136 * sin(b) * (1 - (male ? 0.54 : 0.64) * jaw + 0.038 * cheek)
-    const y = cos(b) * 0.183 + (male ? 0.013 : 0.018) * jaw ** 2
-    const z =
-      cos(a) * 0.147 * sin(b) -
-      0.021 * t -
-      (male ? 0.069 : 0.058) * jaw -
-      (male ? 0.022 : 0.017) * nose -
-      0.009 * bridge -
-      0.008 * mouth -
-      0.011 * cheek * front +
-      0.004 * socket -
-      0.007 * front ** 4 * Math.exp(-((t - 0.475) ** 2) * 255)
-    return [x, y, z]
-  })
-  const uv = f.attributes.uv
-  for (let j = 0; j < uv.count; j++) {
-    let u = (uv.getX(j) - 0.5) * tau,
-      t = uv.getY(j),
-      y = cos(pi * t) * 0.183
-    let a = 0.5 + u / (male ? 1.79 : 1.87),
-      b = (male ? 0.343 : 0.365) + (-y - 0.017) / (male ? 0.19 : 0.18)
-    b -= 0.043 * sin((b - 0.35) * 14) * Math.exp(-32 * (b - 0.35) ** 2)
-    uv.setXY(j, (Number(male) + 0.012 + 0.976 * sat(a)) * 0.5, 1 - (0.015 + 0.97 * sat(b)))
-  }
-  let face = new T.MeshLambertMaterial({
-    map: faces,
-    side: T.DoubleSide,
-    color: male ? 0xfff8f4 : 0xfff8f7,
-  })
-  face.customProgramCacheKey = () => (male ? 'ren' : 'yuna')
-  face.onBeforeCompile = (s) => {
-    s.uniforms.time = clock
-    s.fragmentShader =
-      'uniform float time;\n' +
-      s.fragmentShader
-        .replace(
-          '#include <map_fragment>',
-          `
- // Work in local portrait coordinates, origin at the top left.
- vec2 uv=vec2(vMapUv.x*2.-${male ? '1.' : '0.'},1.-vMapUv.y);
- vec2 offset=vec2(abs(uv.x-.5)-.228,uv.y-${male ? '.343' : '.367'});
- float side=sign(uv.x-.5);
- float eye=1.-smoothstep(.139,.204,abs(offset.x));
- float blink=1.-smoothstep(.013,.105,abs(mod(time+1.24+.15*sin(time*1.7),4.51)-.14));
- float lash=offset.y-.022+.024*pow(min(1.,abs(offset.x)*6.3),2.);
- float lid=eye*(1.-smoothstep(.049,.104,abs(offset.y)));
- vec2 sampleUV=vMapUv;
- // Small shifts of gaze and a lowering upper lid. Keep brows and nose still.
- float gaze=sin(time*.79+.32*sin(time*2.1))*.009;
- sampleUV.x-=.5*gaze*lid*(1.-smoothstep(.065,.115,abs(offset.x)));
- sampleUV.y+=blink*lid*(.119-.209*smoothstep(-.01,.01,lash));
- vec3 albedo=texture2D(map,sampleUV).rgb;
- float line=(1.-smoothstep(.003,.011,abs(lash)))*eye*blink;
- albedo=mix(albedo,vec3(.067,.025,.034),line);
- vec2 iris=(offset-vec2(gaze*side,0.))*vec2(side,1.);
- float pupil=1.-smoothstep(.034,.058,length(iris));
- float spark=1.-smoothstep(.006,.015,length(iris-vec2(.016,-.011)));
- float glint=1.-smoothstep(.001,.008,length(iris+vec2(.02,-.012)));
- albedo+=(1.-blink)*(vec3(.94,.94,1.)*(spark+.63*glint)+pupil*smoothstep(.0,.043,iris.y)*${male ? 'vec3(.88,.31,.036)' : 'vec3(.018,.54,.58)'});
- float blush=exp(-dot(offset-vec2(.041,.159),offset-vec2(.041,.159))*66.);
- albedo*=mix(vec3(1.),vec3(1.025,.84,.86),blush);
- albedo*=1.-.14*smoothstep(.32,.49,abs(uv.x-.5))-.16*(1.-smoothstep(.08,.41,uv.y));
- diffuseColor.rgb*=albedo;`,
-        )
-        .replace(
-          '#include <opaque_fragment>',
-          `
- vec3 fill=reflectedLight.indirectDiffuse/max(vec3(.001),diffuseColor.rgb);
- vec3 sun=reflectedLight.directDiffuse/max(vec3(.001),diffuseColor.rgb);
- float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
- outgoingLight=diffuseColor.rgb*(vec3(.49,.46,.49)+.65*fill+.32*sun);
- outgoingLight+=rim*(.11*diffuseColor.rgb+vec3(.038,.019,.026));
- #include <opaque_fragment>`,
-        )
-  }
-  mesh(f, face, g)
+  portrait(g, male)
   const dark = male ? 0x11182a : silver,
     light = male ? 0x333955 : hair
   oval(g, dark, 0, 0.036, 0.046, 0.161, 0.179, 0.151)
@@ -323,7 +236,7 @@ function headModel(g, male = false) {
     }),
   )
   for (let i of [-1, 1]) {
-    oval(g, skin, i * 0.134, -0.025, 0.001, 0.026, 0.04, 0.021)
+    oval(g, skinMaterial(male), i * 0.133, -0.027, 0.001, 0.023, 0.039, 0.019, -i * 0.16)
     if (!male || i === 1) jewel(g, i * 0.151, -0.088, 0.001, 0.014)
 
     // Swept, overlapping fringe fans outward from a slightly off-centre part.
@@ -700,9 +613,12 @@ export function makeYuna(style = 0) {
         )
     }
   }
-  loft(chest, male ? 0xe5af91 : skin, [
+  loft(chest, skinMaterial(male), [
     [0.62, 0.05, 0.049],
-    [0.531, 0.043, 0.044],
+    [0.579, 0.046, 0.046],
+    [0.55, 0.043, 0.044],
+    [0.53, 0.044, 0.045],
+    [0.503, 0.048, 0.048],
     [0.48, 0.054, 0.051],
     [0.446, 0.09, 0.068],
   ])
@@ -944,7 +860,7 @@ export function makeYuna(style = 0) {
       fingers.push(finger)
       cord(
         finger,
-        male ? shade : skin,
+        male ? shade : skinMaterial(male),
         [
           [0, 0, 0],
           [0, -0.027, z * 0.04],
@@ -1222,7 +1138,7 @@ export function makeYuna(style = 0) {
       if (m.material === silkMat) m.material = brocade
     })
   }
-  const gestures = gestureRig(body, chest, head, arms)
+  const gestures = gestureRig(body, chest, head, arms, legs)
   let wingSpread = 0,
     cycle = 0,
     run = 0,

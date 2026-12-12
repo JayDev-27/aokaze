@@ -1,7 +1,18 @@
+import { sites } from './lodges.js'
+import { region, caldera } from './range.js'
 import { vase, drawer, tea, altar, cushion, wallPanels } from './furnishings.js'
 import { detailHall } from './housecraft.js'
 import { tower } from './tower.js'
-import { stairHeight, towerWalls, rise } from './stairs.js'
+import {
+  stairHeight,
+  towerWalls,
+  rise,
+  entranceSteps,
+  embed,
+  porch,
+  entranceEnd,
+  entranceHalf,
+} from './stairs.js'
 import {
   T,
   scene,
@@ -222,8 +233,10 @@ export function groundFloor(b, x, y, z, s, sy, sky, n, style) {
       0,
       pi / 4,
     )
-  for (let j = 0; j < 3; j++)
-    block(0, 0.22 - j * 0.11, 3.59 + j * 0.32, 2.29 + j * 0.13, 0.175, 0.34, 0x64637a)
+  for (const { top, width, z: front } of entranceSteps) {
+    block(0, (top - 0.066 - embed) / 2, front, width, top - 0.066 + embed, 0.336, 0x514957)
+    block(0, top - 0.033, front, width + 0.04, 0.066, 0.348, 0x827988)
+  }
   detailHall(rec, style, screen)
 }
 // Resolve the four real walls and furniture independently of the floor slab.
@@ -271,8 +284,9 @@ export function hallLevel(x, z, base, player) {
       w = (z - h.z) / h.s
     if (h.n > 1 && u < 2.85 && abs(w) < 2.85 && player && within(h, player))
       return stairHeight(h, x, z, player.y)
-    if (u < 3.42 && abs(w) < 3.42) return h.y + (u < 2.85 && abs(w) < 2.85 ? 0.402 : 0.356) * h.sy
-    if (u < 1.26 && w >= 3.42 && w < 4.4) return h.y + ((0.356 * (4.4 - w)) / 0.98) * h.sy
+    if (u < porch && abs(w) < porch) return h.y + (u < 2.85 && abs(w) < 2.85 ? 0.402 : 0.356) * h.sy
+    if (u < entranceHalf && w >= porch && w < entranceEnd)
+      return h.y + ((0.356 * (entranceEnd - w)) / (entranceEnd - porch)) * h.sy
   }
   return base
 }
@@ -294,7 +308,25 @@ export function furnish(p, inside) {
       nearest = h
     }
   }
+  // Share the existing warm light between the nearest hall, lodge and
+  // volcanic ground, keeping the shader light count stable on mobile.
   light.intensity = 0
+  light.color.setHex(0xffb469)
+  const site = sites[region(p.x, p.z)]
+  if (site) {
+    const d = Math.hypot(p.x - site.x, p.z - site.z)
+    if (d < 14) {
+      const offset = Math.min(3.45, d * 0.46)
+      light.position.set(site.x - site.s * offset, site.y + 2.56, site.z + site.c * offset)
+      light.distance = 9
+      light.intensity = 7.25 * Math.min(1, (14 - d) / 4)
+    } else if (site.i === 7 && caldera(p.x, p.z) < 14) {
+      light.position.set(p.x, p.y + 0.18, p.z + 0.45)
+      light.distance = 4
+      light.color.setHex(0xff631f)
+      light.intensity = 2 * Math.min(1, (14 - caldera(p.x, p.z)) / 6)
+    }
+  }
   if (inside || nearest) {
     let h = inside || nearest
     canopyClip.value.set(h.x, h.z, h.s * 3.1, h.top)

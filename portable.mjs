@@ -18,7 +18,6 @@ let html = read('dist/index.html')
       .replace('./clouds.jpg', picture('clouds.jpg'))
       .replace('./ren-silk.jpg', picture('ren-silk.jpg'))
       .replace('./silk.jpg', picture('silk.jpg'))
-      .replace('./faces.jpg', picture('faces.jpg'))
       .replace('./atlas.jpg', picture('atlas.jpg'))
       .replaceAll('</script', '<\\/script')
     return '<!-- ' + license + ' -->\n<script type="module">' + js + '</script>'
@@ -33,7 +32,7 @@ let html = read('dist/index.html')
     )
   })
 if (
-  html.match(/data:image\/jpeg;base64/g)?.length !== 8 ||
+  html.match(/data:image\/jpeg;base64/g)?.length !== 7 ||
   !html.includes('data:video/mp4;base64,') ||
   html.includes('src="/assets/')
 )

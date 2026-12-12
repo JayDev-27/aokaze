@@ -17,7 +17,7 @@ import {
   hypot,
 } from './core.js'
 import { height, soil, grove } from './land.js'
-import { homes, resident, advance } from './habitat.js'
+import { homes, resident, advance, accompany, release } from './habitat.js'
 import { locate } from './range.js'
 import { night, snow } from './climate.js'
 const sphere = new T.SphereGeometry(1, 13, 10)
@@ -80,7 +80,10 @@ function animal(i) {
       const sniff = rest * (0.5 + 0.5 * cos(t * (bunny ? 9 : 4)))
       const dig = i === 6 ? rest : 0
       const bask = i === 7 ? rest : 0
+      const pet = a.mode === 'pet' ? joy : 0
       const hop = Math.max(0, sin(stride))
+      const breath = sin(t * (deer ? 2.65 : fox ? 3.76 : 4.22))
+      body.scale.y = body.scale.x * (1 + 0.012 * breath * (1 - speed))
       const curious = 1 - speed
       head.rotation.y = 0.18 * sin(t * 1.83) + joy * 0.2 * sin(t * 7)
       head.rotation.z = joy * 0.24 + 0.092 * curious * sin(t * 1.63)
@@ -92,7 +95,7 @@ function animal(i) {
       head.rotation.y += (focus + 0.25 * rest) * 0.26 * sin(t * 2.2)
       if (neck) {
         // Rotate the head about the neck base when grazing so the silhouette stays continuous.
-        const bend = rest * (1.56 + 0.095 * sniff)
+        const bend = rest * (1.56 + 0.095 * sniff) + 0.65 * pet
         neck.rotation.x = bend
         head.position.set(
           0,
@@ -101,17 +104,20 @@ function animal(i) {
         )
       } else head.position.y = (i === 7 ? 0.182 : 0.634) - rest * (fox ? 0.14 : bunny ? 0.075 : 0)
       eyes.scale.y = (1 - bask * 0.72) * (1 - 0.975 * Math.max(0, cos(1.7 * t + 0.53 * sin(t))) ** 156)
+      eyes.scale.y *= 1 - 0.85 * pet
+      head.rotation.z += 0.12 * pet * cos(t * 8)
+      head.rotation.x += 0.08 * pet * cos(t * 9)
       for (const [j, ear] of ears.entries()) {
         ear.rotation.x =
           -0.06 + 0.18 * speed * sin(stride + 0.8 * j) + 0.29 * Math.max(0, cos(t * 2.06 + 4 * j)) ** 17
-        ear.rotation.x -= 0.38 * focus + 0.27 * rest * sin(t * 1.6 + j)
+        ear.rotation.x -= 0.51 * pet + 0.38 * focus + 0.27 * rest * sin(t * 1.6 + j)
         ear.rotation.y = (2 * j - 1) * (0.23 + 0.25 * sin(t * 2.8 + j))
       }
       tail.rotation.y = joy * 0.76 * sin(17 * t) + 0.53 * sin(t * (fox ? 3.65 : 2.6))
       tail.rotation.x = 0.14 * rest + 0.14 * cos(t * 3.91) + (fox ? 0.19 : 0)
       if (i === 7) tail.rotation.y = 0.38 * sin(stride * 1.4) + 0.17 * cos(t * 1.8)
       body.position.y =
-        joy * (bunny ? 0.28 : 0.055) * Math.max(0, sin(9 * t)) +
+        (joy - pet) * (bunny ? 0.28 : 0.055) * Math.max(0, sin(9 * t)) +
         0.006 * sin(t * 3.8) +
         speed * (bunny ? 0.21 * hop : 0.031 * Math.abs(sin(stride)))
       body.rotation.x = bunny ? -0.18 * speed * hop * cos(stride) : 0.023 * speed * sin(stride)
@@ -178,6 +184,40 @@ function model(i) {
         }
     }
   }
+  // Tapered guard hairs follow the ellipsoid, with a lighter chest and darker spine.
+  if (!newt) {
+    const length = bunny ? 0.32 : 0.46
+    const blade = grid(2, 2, (u, t) => [
+      (u - 0.5) * (1 - t),
+      0.26 * t * (1 - t) + t * 0.25,
+      -t,
+      col(0xa89887).lerp(col(0xfff9e9), t),
+    ])
+    for (let j = 0; j < 760; j++) {
+      const a = j * 2.39996,
+        f = (j + 0.5) / 380 - 1
+      const band = Math.sqrt(1 - f * f)
+      const nx = cos(a) * band,
+        ny = sin(a) * band
+      if (ny < -0.72) continue
+      const shade = col(coat).lerp(col(bib), Math.max(0, f - 0.45) * 1.6)
+      shade.multiplyScalar(0.77 + 0.19 * sin(j * 77) + 0.16 * ny)
+      const l = (0.057 + 0.021 * sin(j * 281)) * (deer ? 0.68 : 1)
+      b.put(
+        blade,
+        0.242 * nx,
+        y + (bunny ? 0.263 : 0.265) * ny,
+        -0.06 + length * f,
+        0.015,
+        l,
+        l,
+        shade,
+        0,
+        -0.54 * f,
+        a - Math.PI * 0.5,
+      )
+    }
+  }
   b.finish(body, fur, false)
   if (deer) {
     ball(0, 0.25, 0.09, 0.136, 0.42, 0.168, coat, 0, 0.33)
@@ -200,6 +240,37 @@ function model(i) {
     ball(0, -0.016, 0.204, 0.089, 0.069, 0.125, coat)
   }
   if (!newt) {
+    for (const side of [-1, 1]) {
+      // Raised eyelids, cheek markings and a pale lower muzzle.
+      const rim = fox ? 0x683727 : deer ? 0x553128 : 0x9b6756
+      for (let k = 0; k < 6; k++) {
+        const a = k * 0.47 + 0.27
+        ball(
+          side * (0.14 + 0.05 * cos(a)),
+          0.022 + 0.057 * sin(a),
+          0.184 - 0.029 * cos(a),
+          0.016,
+          0.012,
+          0.013,
+          rim,
+        )
+      }
+      for (let k = 0; k < 9; k++) {
+        const r = k / 9
+        b.rod(
+          side * (0.136 + 0.034 * r),
+          -0.026 - 0.081 * r,
+          0.156,
+          side * (0.237 + 0.024 * sin(k * 7)),
+          -0.049 - 0.099 * r,
+          0.087,
+          0.031,
+          k % 3 ? bib : coat,
+          0.025,
+          5,
+        )
+      }
+    }
     const nose = bunny ? 0.249 : 0.342
     ball(0, -0.036, nose, 0.038, 0.024, 0.022, bunny ? 0xb86059 : dark)
     ball(-0.01, -0.026, nose + 0.018, 0.013, 0.005, 0.006, 0xffe4dc)
@@ -472,10 +543,18 @@ export function critters() {
     swarm(p, t)
     for (const a of residents) {
       const { root, animate } = a.model
+      const pet = encounter.petting(root)
+      const data = root.userData
+      if (data.released) {
+        release(a)
+        data.released = false
+      }
       const d = hypot(a.x - p.x, a.z - p.z)
       root.visible = d < 48
-      if (d > 64) continue
-      advance(a, p, dt, residents, encounter.greeting(root))
+      if (pet || encounter.follows(root)) {
+        accompany(a, p, dt, residents, pet)
+        root.visible = hypot(a.x - p.x, a.z - p.z) < 48
+      } else if (d <= 64) advance(a, p, dt, residents, encounter.greeting(root))
       if (!root.visible) continue
       settle(root, a)
       const joy = encounter.visit(root, a.species, a.clearance)

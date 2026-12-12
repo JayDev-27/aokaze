@@ -1,3 +1,4 @@
+import { hallScale, porch, entranceHalf, entranceEnd } from './stairs.js'
 import { rangeHeight, start } from './range.js'
 import { seasons } from './climate.js'
 import {
@@ -137,7 +138,7 @@ function natural(x, z) {
     bed - smooth(-0.52, -2.75, bed) * max(basin * (10.6 + 1.3 * fb(x * 0.17, z * 0.17)), channel * 4.6)
   )
 }
-const pads = plots.map(([x, z, s]) => [x, z, 3.42 * s, Math.max(0.85, natural(x, z))])
+const pads = plots.map(([x, z, s, n]) => [x, z, porch * hallScale(s, n), Math.max(0.85, natural(x, z))])
 export function lotAt(x, z, pad = 0) {
   for (let [X, Z, r] of pads)
     if (abs(x - X) < r + pad && z > Z - r - pad && z < Z + r + pad + 1.85) return true
@@ -156,9 +157,16 @@ export function height(x, z) {
     const pad = pads[i],
       dx = abs(x - pad[0])
     if (dx > 10) continue
-    const d = max(dx, abs(z - pad[1])) - pad[2]
-    if (d <= 0.42) return pad[3]
-    if (d < 3.25) h = lerp(pad[3], h, smooth(0.42, 3.25, d))
+    // Extend the terrace beneath the projecting stairs, with one terrain
+    // cell of margin to support the outer corners between mesh vertices.
+    const scale = pad[2] / porch,
+      dz = z - pad[1]
+    const d = min(
+      max(dx, abs(dz)) - pad[2],
+      max(dx - entranceHalf * scale, dz - entranceEnd * scale, -dz),
+    )
+    if (d <= 0.66) return pad[3]
+    if (d < 3.25) h = lerp(pad[3], h, smooth(0.66, 3.25, d))
   }
   return h
 }

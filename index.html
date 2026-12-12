@@ -126,6 +126,11 @@
       <div id="quest">
         <svg><use href="#star" /></svg>
         <div>
+          <div id="regional" hidden>
+            <strong id="localTitle"></strong>
+            <div id="localTask"></div>
+            <div id="localDistance"><span>↑</span> <span></span></div>
+          </div>
           <strong id="goal">Echoes of the Wind</strong>
           <div id="task">Gather wind sigils <span id="counter">0 / 5</span></div>
           <button id="dragons" title="Sky Palace guardian tour (G)">
@@ -181,7 +186,15 @@
       </div>
       <button id="chest" hidden><kbd>E</kbd> Open chest</button>
       <button id="inspect" hidden><kbd>E</kbd> Unfold paper crane</button>
-      <button id="animal" hidden><kbd>E</kbd> <span></span></button>
+      <div id="regionalAction" hidden>
+        <button id="localUse"><kbd>E</kbd><span></span></button>
+      </div>
+      <div id="petActions" hidden>
+        <button id="pet"><kbd>E</kbd><span>Pet</span></button>
+        <button id="follow"><kbd>F</kbd>Follow me</button>
+        <button id="animal"><kbd>R</kbd><span>Wave</span></button>
+      </div>
+      <button id="companion" hidden title="Release companion (X)"><span></span> · Release <kbd>X</kbd></button>
       <button id="talk" hidden></button>
       <div id="touch">
         <div id="stick"><div></div></div>

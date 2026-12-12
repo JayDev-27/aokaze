@@ -1,15 +1,17 @@
 import { lerp, sat, sin, cos, smooth, pi } from './core.js'
 export const emotes = ['Wave', 'Bow', 'Cheer', 'Salute', 'Dance', 'Sky dance']
-export function gestureRig(body, chest, head, arms) {
+export function gestureRig(body, chest, head, arms, legs = []) {
   let action = -1,
-    time = 0
+    time = 0,
+    petHeight = 1
   return {
-    play(id) {
+    play(id, h = 1) {
+      petHeight = h
       action = id
       time = 0
     },
     step(dt, moving, swimming = false) {
-      if (moving && !(swimming && action === 0)) action = -1
+      if (moving && !(swimming && (action === 0 || action === 6))) action = -1
       time += dt
       const t = time,
         a = action,
@@ -17,6 +19,19 @@ export function gestureRig(body, chest, head, arms) {
       if (t > life) action = -1
       const mix = action < 0 ? 0 : smooth(0, 0.37, t) * smooth(life, life - 0.43, t)
       const beat = sin(6 * t)
+      const reach = smooth(0.39, 1.15, t) * smooth(3.05, 2.52, t) * Number(action === 6)
+      const low = 1 - smooth(0.48, 1.96, petHeight)
+      if (a === 6) {
+        chest.rotation.x -= (0.28 + low * 0.73) * reach
+        head.rotation.x -= 0.17 * reach
+        const crouch = low * 0.29 * reach
+        body.position.y -= crouch
+        const angle = Math.acos(1 - crouch / 0.851)
+        for (const [leg, knee] of legs) {
+          leg.rotation.x += angle
+          knee.rotation.x -= angle * 2
+        }
+      }
       if (a === 1) {
         chest.rotation.x -= 0.81 * mix
         head.rotation.x -= 0.14 * mix
@@ -24,7 +39,7 @@ export function gestureRig(body, chest, head, arms) {
       }
       if (a === 0 || a === 3) head.rotation.z += mix * (a === 0 ? 0.11 : -0.08)
       if (a === 2) body.position.y += mix * 0.068 * Math.abs(sin(5 * t))
-      if (a >= 4) {
+      if (a === 4 || a === 5) {
         chest.rotation.z += mix * 0.16 * beat
         head.rotation.z -= mix * 0.15 * beat
         chest.rotation.y += mix * 0.32 * cos(6 * t)
@@ -39,7 +54,14 @@ export function gestureRig(body, chest, head, arms) {
           wrist = 0,
           twist = 0.31,
           open = 0.14
-        if (a === 0 && i === 1) {
+        if (a === 6 && i === 1) {
+          spread = -0.17
+          lift = 1.95 - 0.19 * low + 0.093 * sin(t * 9)
+          bend = 0.28 + 0.19 * cos(t * 9)
+          twist = 1.55
+          wrist = -0.32 + 0.18 * sin(t * 9)
+          open = 0.85
+        } else if (a === 0 && i === 1) {
           spread = 1.25
           turn = 1.37 + 0.39 * beat
           lift = 0.32
@@ -64,7 +86,7 @@ export function gestureRig(body, chest, head, arms) {
           bend = 0.39
           twist = 1.51
           wrist = 0.48
-        } else if (a >= 4) {
+        } else if (a === 4 || a === 5) {
           spread = 1.33 + i * 0.76 * beat
           lift = 0.36 * cos(6 * t)
           turn = 0.47 + 0.45 * cos(6 * t)

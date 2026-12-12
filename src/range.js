@@ -32,6 +32,13 @@ export function transition(x, z) {
 export function caldera(x, z) {
   return hypot(x + 175, z + 175)
 }
+export const lodgeRadius = 211
+export function inCourtyard(x, z, pad = 0) {
+  const r = hypot(x, z)
+  if (Math.abs(r - lodgeRadius) > 6 + pad) return false
+  const sectorId = sector(x, z)
+  return Math.abs(sectorId - Math.round(sectorId)) * step * r < 6 + pad
+}
 function altitude(x, z, r) {
   const [i, j, mix] = transition(x, z)
   const a = fb(x * 0.039, z * 0.039),
@@ -45,14 +52,14 @@ function altitude(x, z, r) {
     if (k === 7) {
       const d = caldera(x, z),
         cone = sat((53 - d) / 44)
-      return (
+      const mountainside =
         8 +
         a * 5 +
         f * 1.4 +
         slopes * (12 + 10 * ridge) * (1 - cone) +
         cone ** 1.35 * (49 + 3 * f + 3 * b) -
         8 * smooth(11, 7, d)
-      )
+      return lerp(49 + 0.12 * f, mountainside, smooth(6.6, 9.7, d))
     }
     const h = [58, 42, 49, 31, 25, 30, 23][k]
     const dunes =
@@ -66,7 +73,9 @@ function altitude(x, z, r) {
   const h = lerp(zone(i), zone(j), mix)
   const distance = hypot(r - camp, (sector(x, z) - Math.round(sector(x, z))) * step * r)
   const terrace = [12, 13, 10, 8, 6, 9, 10, 8][Math.round(sector(x, z)) % 8]
-  return lerp(terrace + 0.58 * a, lerp(-5, Math.max(1.75, h), shore), smooth(3, 14, distance))
+  const land = lerp(terrace + 0.58 * a, lerp(-5, Math.max(1.75, h), shore), smooth(3, 14, distance))
+  const across = Math.abs(sector(x, z) - Math.round(sector(x, z))) * step * r
+  return lerp(terrace, land, smooth(6, 13, Math.max(Math.abs(r - lodgeRadius), across)))
 }
 // Use the actual triangles for contacts on steep slopes, not a second
 // approximation of the continuous height field.

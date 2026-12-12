@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { advance, avoidAnimals, homes, resident } from '../src/habitat.js'
+import { advance, avoidAnimals, homes, resident, accompany, release } from '../src/habitat.js'
 import { bridge, lotAt, soil } from '../src/land.js'
 import { solids } from '../src/core.js'
 
@@ -69,5 +69,34 @@ test('Spawning on a rock chooses a nearby patch, and the animal avoids the obsta
     }
   } finally {
     solids.pop()
+  }
+})
+
+test('Each land species can approach for a pet, follow, wait across water and regroup on dry terrain', () => {
+  for (let i = 0; i < 8; i++) {
+    const a = resident(...homes()[5 * i], i)
+    let p = { x: a.x - 2.3, z: a.z, y: a.y }
+    const step = (pet = false) => accompany(a, p, 1 / 60, [a], pet)
+    for (let k = 0; k < 160; k++) step(true)
+    assert.equal(a.mode, 'pet')
+    assert.ok(Math.hypot(a.x - p.x, a.z - p.z) < a.radius + 0.6)
+    for (let k = 0; k < 140; k++) {
+      p.x -= 0.036
+      p.y = soil(p.x, p.z)
+      step()
+      assert.equal(a.y, soil(a.x, a.z))
+    }
+    assert.ok(Math.hypot(a.x - p.x, a.z - p.z) < 3.5)
+    p = { x: -21, z: 13, y: -1 }
+    for (let k = 0; k < 200; k++) step()
+    assert.ok(a.y > 0.2 && Math.hypot(a.x - p.x, a.z - p.z) > 100)
+    p = { x: 0, z: 42, y: soil(0, 42) }
+    step()
+    assert.ok(Math.hypot(a.x - p.x, a.z - p.z) < 5)
+    assert.equal(a.y, soil(a.x, a.z))
+    release(a)
+    assert.equal(a.homeX, a.x)
+    assert.equal(a.homeZ, a.z)
+    assert.equal(a.mode, 'roam')
   }
 })

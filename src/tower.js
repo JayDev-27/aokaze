@@ -186,6 +186,18 @@ function floorPlan(k, n, screen, steps) {
         dz = (run * 2) / steps,
         dy = rise / (2 * steps),
         dir = side ? 1 : -1
+      // Sloped timber soffit connects every riser to the landing beams.
+      box(
+        x,
+        ((side + 0.5) * rise) / 2 - 0.094,
+        0,
+        1.15,
+        0.177,
+        Math.hypot(run * 2, rise / 2) + 0.045,
+        oak,
+        0,
+        -dir * Math.atan2(rise / 2, run * 2),
+      )
       for (let j = 0; j < steps; j++) {
         const z = (j + 0.5) * dz * dir - run * dir,
           y = dy * (j + 1 + side * steps)

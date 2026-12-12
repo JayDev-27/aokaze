@@ -1,3 +1,16 @@
+// The terrain pad, masonry, decorative nosings and collision ramp share
+// one footprint. The stone risers extend below the platform datum.
+export const hallScale = (s, n) => Math.max(s, n > 1 ? 1 : 0.73)
+export const porch = 3.42,
+  entranceEnd = 4.4,
+  entranceHalf = 1.31,
+  embed = 0.32
+export const entranceSteps = Array.from({ length: 3 }, (_, i) => ({
+  z: 3.59 + i * 0.32,
+  top: 0.3075 - i * 0.11,
+  width: 2.29 + i * 0.13,
+}))
+
 // Dimensions in multiples of the hall's timber bay. Two opposite flights
 // meet at the north landing. Each storey repeats the same plan.
 export const rise = 4.14,

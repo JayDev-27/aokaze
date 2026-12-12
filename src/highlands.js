@@ -31,6 +31,8 @@ import {
   slices,
   rings,
   caldera,
+  inCourtyard,
+  lodgeRadius,
 } from './range.js'
 import { night, seasons } from './climate.js'
 import { grassPatch } from './meadow.js'
@@ -103,15 +105,47 @@ export function mineral(rocks = false, occlusion) {
      outgoingLight+=vec3(.68,.108,.008)*crack*smoothstep(.49,.81,heat);
 
      float a=atan(d.y,d.x);
-     float rivulet=abs(sin(a*5.+.65*sin(.36*r)+.29*sin(.85*r)+n*.39));
-     float width=.3+.11*sin(3.*a)+.095*sin(.66*r);
-     float flow=max(1.-smoothstep(7.,10.,r+n), (1.-smoothstep(width-.16,width+.13,rivulet))*(1.-smoothstep(43.,64.,r+5.*sin(5.*a))));
-     flow*=smoothstep(5.,10.,length(p.xz+140.));
-     float fire=valueNoise(vec2(a*24.,r*.85-now*1.7))*.63+valueNoise(uv*2.5+now*.42)*.37;
-     vec3 glow=mix(vec3(.61,.016,.002),vec3(2.4,.33,.004),smoothstep(.19,.5,fire));
-     glow+=vec3(1.,.63,.14)*smoothstep(.5,.82,fire);
-     glow*=.46+.54*smoothstep(.041,.39,abs(sin(fire*11.+1.3*n)));
-     outgoingLight=mix(outgoingLight,glow,flow)+vec3(.28,.021,.002)*exp(-4.*rivulet)*(1.-smoothstep(53.,70.,r));
+     // Fixed channels cut through the basalt. Their crust travels down
+     // the slope in angular / radial coordinates, independently of the banks.
+     float bend=a*5.+.44*sin(.248*r+sin(a*3.))+.18*sin(.53*r)+.22*(n-1.);
+     float stream=sin(bend),bank=abs(stream);
+     float width=.31+.095*sin(3.*a)+.07*sin(.59*r)+.046*(n-.9);
+     float pool=1.-smoothstep(6.7,9.1,r+.48*n);
+     float runout=1.-smoothstep(42.,60.,r+4.*sin(5.*a));
+     // Keep the forge, its forecourt and the travel point on cool rock.
+     float cool=smoothstep(5.,9.,distance(p.xz,vec2(-149.2)))*smoothstep(5.,10.,distance(p.xz,vec2(-140.)));
+     float flow=max(pool,(1.-smoothstep(width-.094,width+.095,bank))*runout)*cool;
+     float halo=exp(-6.*max(0.,bank-width))*runout*cool;
+     outgoingLight+=vec3(.22,.024,.002)*halo*(.79+.21*sin(r-now*2.));
+     if(flow>.002){
+       float speed=.68+.34*sin(3.*a)+.36*cos(bend*2.);
+       float crossStream=sin(bend+.08*sin(r*.81))*max(1.3,r*.17);
+       vec2 q=vec2(crossStream,(r-now*1.27)*.73);
+       // Near the vent, plates drift and turn rather than streaming outward.
+       q=mix(q,d+vec2(.33,-.23)*now,pool);
+       float curl=valueNoise(q*.87+vec2(.21,-.36)*now)-.5;
+       q+=vec2(.62*curl+.18*sin(r*1.8-now),.46*speed+.3*curl);
+       float grain=valueNoise(q*6.2)+.39*valueNoise(q*15.7);
+       vec2 cell=q*vec2(1.6,1.12)+grain*.116;
+       float first=8.,second=8.;
+       for(int u=-1;u<2;u++)for(int v=-1;v<2;v++){
+         vec2 offset=vec2(float(u),float(v)),id=floor(cell)+offset;
+         vec2 center=offset+.15+.7*vec2(hash2(id),hash2(id+42.23))-fract(cell);
+         float dist=dot(center,center);
+         second=min(second,max(first,dist));
+         first=min(first,dist);
+       }
+       float fissure=1.-smoothstep(.008,.132,sqrt(second)-sqrt(first));
+       float folds=valueNoise(q*vec2(2.83,1.36)+now*.19);
+       float molten=.27+.56*curl+.33*folds+.21*grain+.37*fissure;
+       molten-=.12*pool*(1.-fissure);
+       molten+=.02*pool-.18*(1.-flow)+.09*sin(r*2.2+7.*curl-now*2.);
+       vec3 crust=vec3(.034,.019,.024)*(.49+.9*grain)+vec3(.24,.008,0.)*smoothstep(.21,.46,molten);
+       vec3 ember=mix(vec3(.91,.029,.002),vec3(2.5,.32,.005),smoothstep(.46,.8,molten));
+       ember+=vec3(1.3,.69,.19)*smoothstep(.75,1.07,molten);
+       vec3 lava=mix(crust,ember,smoothstep(.385,.59,molten));
+       outgoingLight=mix(outgoingLight,lava,flow)+vec3(.19,.016,.001)*flow*molten;
+     }
    }`
    }
    #include <opaque_fragment>`,
@@ -162,12 +196,14 @@ function smoke() {
   void main(){ash=step(.72,position.x);life=fract(position.z+now*mix(.29,.064,ash));
    float a=position.y*6.283+life;
    float r=(position.x+.15)*(6.+life*8.);
-   vec3 p=vec3(-175.+r*cos(a)+life*life*13.,52.+life*(13.+ash*29.),-175.+r*sin(a));
+   float y=mix(48.94+sin(life*3.14159)*(2.+position.y*6.),51.+life*35.,ash);
+   vec3 p=vec3(-175.+r*cos(a)+life*life*13.,y,-175.+r*sin(a));
    vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;
    gl_PointSize=clamp(mix(103.,4600.+life*6400.,ash)/max(1.,-m.z),1.,255.);}`,
       fragmentShader: `uniform float night;varying float life,ash;void main(){
   float f=(1.-smoothstep(.03,.49,length(gl_PointCoord-.5)))*(1.-life);
-  gl_FragColor=vec4(mix(vec3(1.,.49,.09),vec3(.23,.2,.24)*(1.-night*.54),ash),f*mix(1.,.26,ash));}`,
+  vec3 fumes=vec3(.23,.2,.24)*(1.-night*.54)+vec3(.61,.121,.014)*exp(-9.*life);
+  gl_FragColor=vec4(mix(vec3(1.,.49,.09),fumes,ash),f*mix(1.,.26,ash));}`,
     }),
   )
   plume.frustumCulled = false
@@ -279,7 +315,9 @@ export async function highlands(paintFrame) {
     }
     function path(x, z) {
       const lateral = Math.abs(x * cos(i * step) + z * sin(i * step))
-      return lateral < 5.7 && hypot(x, z) < 233
+      return (
+        (lateral < 6.6 && hypot(x, z) < 233) || inCourtyard(x, z, 2.6) || hypot(x - cx, z - cz) < 14
+      )
     }
     for (let k = 0; k < 365; k++) {
       const [x, y, z] = place()
@@ -367,6 +405,28 @@ export async function highlands(paintFrame) {
         }
       }
     }
+    const [houseX, houseZ] = locate(i, lodgeRadius)
+    shade(houseX, houseZ, 8)
+    // Layer leaf clusters over the tree growing through the library roof.
+    if (i === 3)
+      for (let k = 0; k < 26; k++) {
+        const a = k * 2.4,
+          r = 1 + 3.32 * Math.abs(sin(k * 7))
+        const [x, z] = locate(i, 211 - r * cos(a), r * sin(a))
+        const y = ground(houseX, houseZ) + 9.3 - r * 0.86 + 0.53 * sin(3 * k)
+        for (let j = 0; j < 12; j++) {
+          const dir = j * 2.4
+          card(
+            x + 1.32 * sin(dir),
+            y - 0.76 + j * 0.083,
+            z + 1.32 * cos(dir),
+            1.31,
+            2.2,
+            dir,
+            col([0x367535, 0x488938, 0x8db535][j % 3]).multiplyScalar(0.64 + j * 0.064),
+          )
+        }
+      }
     const leaves = pines.length ? pineForest(pines) : finishCards(crown)
     if (i > 0 && i < 6) {
       for (let k = 0; k < 550; k++) {
@@ -385,6 +445,7 @@ export async function highlands(paintFrame) {
             h = (0.22 + rand() * 0.4) * (i === 1 ? 0.72 : kind === 3 ? 1.21 : 0.89),
             Y = ground(X, Z)
           if (
+            inCourtyard(X, Z) ||
             Y < 0.18 ||
             Math.abs(Y - ground(X + 0.29, Z)) > 0.31 ||
             Math.abs(Y - ground(X, Z + 0.29)) > 0.31
@@ -398,6 +459,7 @@ export async function highlands(paintFrame) {
     for (let k = 0; k < 430; k++) {
       const [x, y, z] = place()
       if (
+        inCourtyard(x, z) ||
         i === 0 ||
         i === 7 ||
         Math.abs(y - ground(x + 0.4, z)) > 0.37 ||
@@ -431,11 +493,12 @@ export async function highlands(paintFrame) {
         d = 2.8 + Math.sqrt(rand()) * 32
       const x = cx + sin(a) * d,
         z = cz + cos(a) * d
+      if (inCourtyard(x, z, 1.5)) continue
       const h = ground(x, z)
       const c = col(rockColors[i]).multiplyScalar(0.79 + rand() * 0.55)
       const w = 0.037 + rand() ** 4 * 0.22
       b.put(rocks[k % 7], x, h - w * 0.31, z, w, w * 0.72, w * 0.84, c, a)
-      if (i !== 7 || k % 4 || Math.abs(x - z) < 6.8) continue
+      if (i !== 7 || k % 4 || Math.abs(x - z) < 6.8 || hypot(x - cx, z - cz) < 14) continue
       const scale = 0.29 + rand() * 1.09
       for (let j = 0; j < 4; j++) {
         const X = x + 0.87 * scale * cos(j * 2.4),

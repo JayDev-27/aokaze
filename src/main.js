@@ -9,6 +9,8 @@ import { dragonCourt } from './dragonCourt.js'
 import { nearFall, ascendFall, cascades } from './currents.js'
 import { immersion } from './immersion.js'
 import { sunflowers } from './sunflowers.js'
+import { lodgeFloor, lodgeMove, lodgeCeiling, lodgeCamera } from './lodges.js'
+import { regionalQuests } from './regional.js'
 import { encounters } from './encounters.js'
 import { waterfowl } from './waterfowl.js'
 import { navigation, chart } from './atlas.js'
@@ -189,6 +191,7 @@ for (let i = 0; i <= zones.length; i++) {
   }
   $('#destinations').append(button)
 }
+const regional = regionalQuests(encounter)
 const blossomButton = document.createElement('button')
 blossomButton.id = 'grove'
 blossomButton.innerHTML = '<b style="--tint:#ffb3d5">✿</b>Cherry Grove'
@@ -305,7 +308,7 @@ function floor(x, z) {
 function baseFloor(x, z) {
   for (const [a, y, b, r] of isles)
     if ((x - a) ** 2 + (z - b) ** 2 < r * r) return hallLevel(x, z, y, p)
-  return hallLevel(x, z, waterFloor(x, z, p.y, snow.value), p)
+  return lodgeFloor(x, z, p.y, hallLevel(x, z, waterFloor(x, z, p.y, snow.value), p))
 }
 let returnPoint = null,
   tour = null
@@ -451,7 +454,8 @@ function open(name = '') {
   for (const button of document.querySelectorAll('#destinations button'))
     button.disabled = !!flight || !!tour
   $('#falls').disabled = $('#reef').disabled = !!flight || !!tour
-  $('#restart').hidden = !quest.count && !indoors.count && !updateGrove.hasProgress()
+  $('#restart').hidden =
+    !quest.count && !indoors.count && !updateGrove.hasProgress() && !regional.hasProgress()
 }
 let normalView, gameplayZoom
 function closeup() {
@@ -492,7 +496,8 @@ function dive() {
   diveTarget = Math.max(height(p.x, p.z) + 0.19, Math.min(waterline - 2.45, p.y - 1.35))
 }
 function jump() {
-  if (currentHall(p)?.n > 1) return
+  const room = currentHall(p) || Number.isFinite(lodgeCeiling(p, 0))
+  if (room && !onGround) return
   if (flight || modal) return
   if (swimming && (p.y < waterline - 0.1 || diveTarget < waterline)) {
     diveTarget = waterline
@@ -500,7 +505,8 @@ function jump() {
   }
   if (climb || nearFall(p)) return
   if (onGround || swimming) {
-    vy = swimming ? 6.6 : 8.4
+    if (room) indoors.cancel()
+    vy = room ? 4.55 : swimming ? 6.6 : 8.4
     onGround = swimming = false
   } else if (energy > 0.08 || quest.won) {
     if (quest.won && glide) {
@@ -558,6 +564,8 @@ $('#restart').onclick = () => {
   }
   chart.marker = null
   quest.reset()
+  encounter.reset()
+  regional.reset()
   indoors.reset()
   updateGrove.reset()
   home()
@@ -621,7 +629,13 @@ addEventListener('keydown', (e) => {
   if (k === 'KeyE' && !$('#chest').hidden) $('#chest').click()
   else if (k === 'KeyE' && !$('#inspect').hidden) $('#inspect').click()
   else if (k === 'KeyE' && !$('#talk').hidden) $('#talk').click()
-  else if (k === 'KeyE' && !$('#animal').hidden) $('#animal').click()
+  else if (k === 'KeyE' && !$('#regionalAction').hidden) $('#localUse').click()
+  else if (!$('#petActions').hidden) {
+    if (k === 'KeyE') $('#pet').click()
+    if (k === 'KeyF') $('#follow').click()
+    if (k === 'KeyR') $('#animal').click()
+  }
+  if (k === 'KeyX' && !$('#companion').hidden) $('#companion').click()
   if (k === 'KeyR' && !$('#storey').hidden && !$('#ascend').hidden) $('#ascend').click()
   if (k === 'KeyF' && !$('#storey').hidden && !$('#descend').hidden) $('#descend').click()
   if (k === 'Space') {
@@ -871,6 +885,7 @@ function movement(dt) {
       z = p.z
     }
   ;[x, z] = hallCollision(x, z, p)
+  ;[x, z] = lodgeMove(p, x, z)
   const stature = yuna === party[1] ? 1.96 : 1.8
   ;[x, z] = bridgeMove(p, x, z, stature, snow.value)
   if (underwater()) {
@@ -917,7 +932,11 @@ function movement(dt) {
   const cap =
     room?.n > 1
       ? room.top - stature
-      : Math.min(bridgeClearance(x, z, p.y, stature), roofCeiling(x, z, p.y, stature))
+      : Math.min(
+          lodgeCeiling(p, stature),
+          bridgeClearance(x, z, p.y, stature),
+          roofCeiling(x, z, p.y, stature),
+        )
   if (swimming && h < waterline && p.y <= waterline + 0.03) {
     if (ice) diveTarget = waterline
     else if (!held && (deeper || key('KeyQ'))) diveTarget = Math.min(diveTarget, p.y - 1.15)
@@ -1088,6 +1107,7 @@ function cameraFollow(dt) {
   }
   d = bridgeCamera(p, eye, dx, dy, dz, d)
   d = roofCamera(p, eye, dx, dy, dz, d)
+  if (mountain) d = lodgeCamera(p, eye, dx, dy, dz, d)
   distance = d < distance ? d : lerp(distance, d, sat(dt * 7))
   let X = p.x + dx * distance,
     Z = p.z + dz * distance
@@ -1163,7 +1183,7 @@ function draw(ms) {
     if (inside && inside.n === 1) say(inside.name, 1700)
     lastRoom = inside
   }
-  let festival = forecast(dt, inside)
+  let festival = forecast(dt, inside || Number.isFinite(lodgeCeiling(p, 0)))
   lighting()
   lights(p, inside)
   tracks(p, yuna.root.rotation.y, elapsed, speed > 0.35 && onGround && !inside && !swimming, snow.value)
@@ -1184,7 +1204,15 @@ function draw(ms) {
   }
   guideUpdate(p, elapsed, dt)
   updateGrove(p, elapsed)
-  encounter.show($('#talk').hidden && $('#inspect').hidden && $('#chest').hidden && gestures.hidden)
+  const available = $('#talk').hidden && $('#inspect').hidden && $('#chest').hidden && gestures.hidden
+  regional.update(
+    p,
+    yaw,
+    elapsed,
+    available && onGround && !modal && !flight && !tour && !photo,
+    photo || tour,
+  )
+  encounter.show(available && $('#regionalAction').hidden, speed > 0.5)
   if (frame % 4 === 0 || dirty) {
     $('#dragons').disabled = !!flight
     $('#flightHint').hidden = !quest.won || !glide

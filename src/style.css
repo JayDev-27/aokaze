@@ -381,7 +381,7 @@ p {
     top: 10px;
   }
 }
-:is(#talk, #animal) {
+#talk {
   position: absolute;
   top: 64%;
   left: 62%;
@@ -395,16 +395,16 @@ p {
   border-radius: 28px;
   white-space: nowrap;
 }
-:is(#talk, #animal) kbd {
+#talk kbd {
   border-radius: 50%;
   color: #223948;
   background: #ffefc2;
 }
 @media (any-pointer: coarse), (max-width: 760px) {
-  :is(#talk, #animal) kbd {
+  #talk kbd {
     display: none;
   }
-  :is(#talk, #animal) {
+  #talk {
     left: auto;
     right: 12%;
     top: 53%;
@@ -1616,3 +1616,41 @@ body.dragging #world {
     transform: translateX(-50%) scale(0.68);
   }
 }
+
+#petActions, #regionalAction, #companion {
+  position:absolute;
+  display:flex;
+  gap:6px;
+  align-items:center;
+}
+#petActions, #regionalAction {
+  right:clamp(32px, 13%, 230px);
+  top:49%;
+  flex-direction:column;
+  align-items:stretch;
+}
+#petActions button, #regionalAction button, #companion{
+  background:linear-gradient(100deg,#0b2039f2,#10334ade);
+  border:1px solid #ffedb99e;
+  border-radius:24px;
+  padding:8px 15px;
+  font-weight:600;
+  text-shadow:0 1px 3px #102442;
+  box-shadow:0 2px 12px #09142835;
+  display:flex;
+  align-items:center;
+  gap:9px;
+  font-size:14px;
+}
+#petActions button:first-child,#regionalAction button:first-child{color:#ffe3a0;border-color:#ffe4a9}
+#companion{left:var(--gap);bottom:calc(var(--gap) + 83px);font-size:13px}
+#companion span {color:var(--gold);text-transform:capitalize}
+.touchInput #companion{left:auto;right:var(--gap);bottom:auto;top:calc(var(--gap) + 47px)}
+.touchInput #petActions,.touchInput #regionalAction {top:38%;right:18%}
+.touchInput :is(#companion, #petActions, #regionalAction) kbd{display:none}
+.touchInput :is(#petActions,#regionalAction) button,.touchInput #companion {padding:7px 13px;font-size:12px;justify-content:center}
+#regional {font-size:13px;line-height:1.48}
+#localDistance {color:var(--gold)}
+#localDistance span:first-child{display:inline-block;font-size:17px;line-height:1}
+.touchInput #regional{font-size:11px}
+.touchInput #regional:not([hidden]) ~ #dragons {display:none}
