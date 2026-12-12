@@ -124,7 +124,7 @@ export function makeQuest() {
         ? 'Enter the north gate'
         : 'Gather wind sigils <span id="counter">' + result.count + ' / 5</span>'
     $('#story').textContent = result.won
-      ? 'Jump twice to fly. Hold Space to climb or Shift to descend. Find six sky sigils on the floating islands.'
+      ? 'Jump twice to fly. Hold jump to climb or sprint to descend. Find six sky sigils on the floating islands.'
       : result.count === 5
         ? 'Follow the gold marker to the north gate to fly to the Sky Palace.'
         : 'Gather the five wind sigils to open the way to the Sky Palace.'

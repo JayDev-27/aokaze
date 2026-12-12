@@ -1,3 +1,5 @@
+import { pauseMenu, setToggle } from './pause.js'
+import { gamePoint, holdControl, pinchZoom, stickVector } from './touch.js'
 import { presets, initialPreset, renderScale, adaptiveScale } from './graphics.js'
 import { stage, prepareScene, reveal, failLoading, paintFrame } from './loading.js'
 import { blossomGrove } from './blossom.js'
@@ -83,24 +85,26 @@ const camera = new T.PerspectiveCamera(60, 1, 0.046, 680)
 camera.layers.enable(1)
 let quality = initialPreset(),
   adaptive = adaptiveScale()
-const coarse = matchMedia('(pointer: coarse)')
+let touchInput = navigator.maxTouchPoints > 0 || matchMedia('(any-pointer: coarse)').matches
+const showSettings = pauseMenu()
 function applyQuality() {
   reflectionQuality(quality)
-  $('#quality').textContent = 'Graphics · ' + presets[quality]
+  $('#quality').value = String(quality)
 }
 applyQuality()
 let sideways = false,
   dirty = true
 function resize() {
-  sideways = coarse.matches && innerWidth < innerHeight
+  sideways = touchInput && innerWidth < innerHeight
   document.body.classList.toggle('sideways', sideways)
+  document.body.classList.toggle('touchInput', touchInput)
   const width = sideways ? innerHeight : innerWidth,
     height = sideways ? innerWidth : innerHeight
   const ratio = width / height
   camera.aspect = ratio
   camera.fov = 64 + Math.max(0, 1.18 - ratio) * 23
   camera.updateProjectionMatrix()
-  const scale = renderScale(quality, width, height, devicePixelRatio, coarse.matches, adaptive.value)
+  const scale = renderScale(quality, width, height, devicePixelRatio, touchInput, adaptive.value)
   renderer.setDrawingBufferSize(width, height, scale)
 }
 addEventListener('resize', () => {
@@ -260,6 +264,9 @@ const guideUpdate = guides(quest, shadow)
 const pressed = new Set(),
   stick = { x: 0, y: 0 },
   fingers = new Map()
+let pinch = null,
+  stickHeld = false
+const resetControls = []
 let modal = '',
   photo = false,
   music = false,
@@ -314,7 +321,7 @@ function stopAt(target, heading, tilt, d) {
   heroY = camY = p.y
   yaw = yuna.root.rotation.y = heading
   pitch = tilt
-  zoom = distance = d
+  zoom = distance = touchInput ? Math.min(d, 7.5) : d
   climb = null
   diveSpeed = 0
   diveTarget = waterline
@@ -416,10 +423,9 @@ function clearInput() {
   holdJump = false
   climb = null
   fingers.clear()
-  deeper = false
-  sprint = false
-  stick.x = stick.y = 0
-  $('#stick div').style.transform = ''
+  pinch = null
+  for (const reset of resetControls) reset()
+  view.endDrag()
 }
 function open(name = '') {
   showGestures(false)
@@ -429,6 +435,10 @@ function open(name = '') {
   $('#modal').hidden = !modal
   $('#map').hidden = modal !== 'map'
   $('#menu').hidden = modal !== 'menu'
+  if (modal === 'menu') showSettings()
+  $('#hud').inert = !!modal
+  $('#modal section').setAttribute('aria-label', modal === 'map' ? 'World map' : 'Pause menu')
+  if (modal) $('#back').focus({ preventScroll: true })
   if (modal === 'map') {
     map(p, yaw, true)
     $('#warp').disabled = !!flight || !!tour
@@ -437,9 +447,8 @@ function open(name = '') {
     button.disabled = !!flight || !!tour
   $('#falls').disabled = $('#reef').disabled = !!flight || !!tour
   $('#restart').hidden = !quest.count && !indoors.count && !updateGrove.hasProgress()
-  $('#restart').textContent = 'Restart adventure'
 }
-let normalView
+let normalView, gameplayZoom
 function closeup() {
   if (normalView) {
     ;[yaw, pitch, zoom] = normalView
@@ -456,6 +465,9 @@ $('#face').onclick = closeup
 function togglePhoto() {
   showGestures(false)
   if (photo && normalView) closeup()
+  if (!photo) gameplayZoom = zoom
+  else if (touchInput) zoom = gameplayZoom
+  clearInput()
   photo = !photo
   if (photo) view.release()
   $('#hud').hidden = photo
@@ -465,20 +477,14 @@ function togglePhoto() {
 function audio() {
   music = !music
   sound(music)
+  setToggle($('#menuSound'), music)
+  $('#sound').setAttribute('aria-pressed', String(music))
   $('#sound use').setAttribute('href', music ? '#audio' : '#mute')
 }
 const underwater = () => swimming && p.y < waterline - 0.32
 function dive() {
   if (!swimming || frozen(p.x, p.z, snow.value) || modal || tour || flight) return
   diveTarget = Math.max(height(p.x, p.z) + 0.19, Math.min(waterline - 2.45, p.y - 1.35))
-}
-$('#dive').onpointerdown = (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId)
-  deeper = true
-  dive()
-}
-$('#dive').onpointerup = $('#dive').onpointercancel = () => {
-  deeper = false
 }
 function jump() {
   if (currentHall(p)?.n > 1) return
@@ -508,7 +514,7 @@ for (let element of [$('#light'), $('#weather')])
   })
 $('#openMap').onclick = $('#mini').onclick = () => open('map')
 $('#pauseGame').onclick = () => open('menu')
-$('#sound').onclick = audio
+$('#sound').onclick = $('#menuSound').onclick = audio
 $('#photo').onclick = $('#leave').onclick = togglePhoto
 $('#resume').onclick = $('#back').onclick = () => open()
 $('#modal').onclick = (e) => {
@@ -553,8 +559,8 @@ $('#restart').onclick = () => {
   open()
   say('A new adventure begins')
 }
-$('#quality').onclick = () => {
-  quality = (quality + presets.length - 1) % presets.length
+$('#quality').onchange = (e) => {
+  quality = Number(e.target.value)
   adaptive = adaptiveScale()
   applyQuality()
   try {
@@ -591,11 +597,11 @@ addEventListener('keydown', (e) => {
     open(modal === 'map' ? '' : 'map')
     return
   }
-  if (modal) return
   if (k === 'KeyV') {
     $('#fullscreen').click()
     return
   }
+  if (modal) return
   if (k === 'KeyG') {
     showGestures(false)
     visit()
@@ -626,79 +632,121 @@ document.addEventListener('visibilitychange', () => {
   if (music) sound(!document.hidden)
 })
 const clamp = (x, l, h) => Math.min(h, Math.max(l, x))
-const point = (e) => (sideways ? [e.clientY, innerWidth - e.clientX] : [e.clientX, e.clientY])
+const point = (e) => gamePoint(e, sideways, innerWidth)
 const rotateView = (x, y) => {
   if (flight || tour || modal) return
   yaw -= x * 0.0056
   pitch = clamp(pitch + y * 0.004, -0.36, 1.07)
 }
 const view = viewControls(canvas, rotateView, () => !!(modal || tour || photo || !gestures.hidden), say)
+$('#resetCamera').onclick = () => {
+  zoom = 5.55
+  pitch = 0.108
+  yaw = yuna.root.rotation.y
+  open()
+}
+// Keep touch controls available if a phone switches to a trackpad or changes display mode.
+addEventListener(
+  'pointerdown',
+  (e) => {
+    if (e.pointerType !== 'touch' || touchInput) return
+    touchInput = true
+    resize()
+    dirty = true
+  },
+  true,
+)
+addEventListener('resize', clearInput)
+document.addEventListener('fullscreenchange', clearInput)
+document.addEventListener('webkitfullscreenchange', clearInput)
 canvas.onpointerdown = (e) => {
   if (e.pointerType === 'mouse' && view.press(e)) return
+  if (modal || flight || tour || fingers.size >= 2) return
   showGestures(false)
+  const [x, y] = point(e)
+  if (fingers.size) {
+    const first = fingers.values().next().value
+    if (stickHeld || !first.touch || e.pointerType !== 'touch') return
+    // Reserve the left movement area. A missed joystick press must never zoom the camera.
+    if (!photo && Math.min(first.x, x) < 0.35 * (sideways ? innerHeight : innerWidth)) return
+    pinch = { span: hypot(x - first.x, y - first.y), zoom }
+  }
   canvas.setPointerCapture(e.pointerId)
-  fingers.set(e.pointerId, point(e))
+  fingers.set(e.pointerId, { x, y, touch: e.pointerType === 'touch' })
 }
 canvas.onpointermove = (e) => {
   if (document.pointerLockElement === canvas) return
-  let old = fingers.get(e.pointerId)
+  const old = fingers.get(e.pointerId)
   if (!old || flight) return
-  let [x, y] = point(e)
+  const [x, y] = point(e)
   if (fingers.size === 2) {
-    let [a, b] = [...fingers.values()].find((f) => f !== old)
-    zoom = clamp(zoom + (hypot(a - old[0], b - old[1]) - hypot(a - x, b - y)) * 0.015, 0.64, 16)
-  } else {
-    rotateView(x - old[0], y - old[1])
-  }
-  fingers.set(e.pointerId, [x, y])
+    if (pinch && !stickHeld) {
+      const other = [...fingers.values()].find((f) => f !== old)
+      zoom = pinchZoom(pinch.span, hypot(other.x - x, other.y - y), pinch.zoom, photo)
+    }
+  } else rotateView(x - old.x, y - old.y)
+  old.x = x
+  old.y = y
 }
 canvas.onpointerup =
   canvas.onpointercancel =
   canvas.onlostpointercapture =
     (e) => {
-      fingers.delete(e.pointerId)
+      if (!fingers.delete(e.pointerId)) return
+      pinch = null
       view.endDrag()
     }
 canvas.onwheel = (e) => {
-  zoom = clamp(zoom + e.deltaY * 0.007, 0.64, 16)
-}
-$('#leap').onpointerdown = (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId)
-  holdJump = true
-  jump()
-}
-$('#leap').onlostpointercapture =
-  $('#leap').onpointerup =
-  $('#leap').onpointercancel =
-    () => {
-      holdJump = false
-    }
-$('#dash').onpointerdown = (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId)
-  sprint = true
-}
-$('#dash').onpointerup = $('#dash').onpointercancel = () => (sprint = false)
-$('#stick').onpointerdown = (e) => {
-  e.currentTarget.setPointerCapture(e.pointerId)
-  moveStick(e)
+  e.preventDefault()
+  if (modal || stickHeld || fingers.size) return
+  const next = zoom + e.deltaY * 0.007
+  zoom = touchInput && !photo ? clamp(next, 2.6, 7.5) : clamp(next, 0.64, 16)
 }
 function moveStick(e) {
-  const el = $('#stick')
-  if (!el.hasPointerCapture(e.pointerId)) return
-  let b = el.getBoundingClientRect(),
-    x = e.clientX - b.left - b.width / 2,
-    y = e.clientY - b.top - b.height / 2,
-    r = Math.max(hypot(x, y), b.width * 0.36)
-  if (sideways) [x, y] = [y, -x]
-  stick.x = x / r
-  stick.y = y / r
-  $('#stick div').style.transform = 'translate(' + stick.x * 32 + 'px,' + stick.y * 32 + 'px)'
+  const b = $('#stick').getBoundingClientRect()
+  const x = e.clientX - b.left - b.width / 2,
+    y = e.clientY - b.top - b.height / 2
+  ;[stick.x, stick.y] = stickVector(sideways ? y : x, sideways ? -x : y, b.width)
+  const radius = b.width * 0.26
+  $('#stick div').style.transform = 'translate(' + stick.x * radius + 'px,' + stick.y * radius + 'px)'
 }
-$('#stick').onpointermove = moveStick
-$('#stick').onpointerup = $('#stick').onpointercancel = () => {
-  stick.x = stick.y = 0
-  $('#stick div').style.transform = ''
-}
+resetControls.push(
+  holdControl(
+    $('#stick'),
+    (e) => {
+      stickHeld = true
+      pinch = null
+      moveStick(e)
+    },
+    () => {
+      stickHeld = false
+      stick.x = stick.y = 0
+      $('#stick div').style.transform = ''
+    },
+    moveStick,
+  ),
+  holdControl(
+    $('#dash'),
+    () => (sprint = true),
+    () => (sprint = false),
+  ),
+  holdControl(
+    $('#leap'),
+    () => {
+      holdJump = true
+      jump()
+    },
+    () => (holdJump = false),
+  ),
+  holdControl(
+    $('#dive'),
+    () => {
+      deeper = true
+      dive()
+    },
+    () => (deeper = false),
+  ),
+)
 const key = (k) => Number(pressed.has(k))
 const diff = (a) => Math.atan2(sin(a), cos(a))
 function fly(dt) {

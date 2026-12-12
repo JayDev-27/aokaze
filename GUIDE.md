@@ -21,14 +21,14 @@ Explore the lake and shrine town as Yuna or Ren. The east road goes up through C
 | Sprint | Hold Shift | Hold wind button |
 | Look around | Hold right or left mouse and drag, or use the arrow keys | Drag |
 | Fullscreen | V or the fullscreen icon | Fullscreen icon where supported |
-| Free look | Pause → Camera, then click the scene. Hold Alt or Option to show the cursor | Drag |
-| Zoom | Scroll | Pinch |
+| Free look | Pause → Controls → Camera, then click the scene. Hold Alt or Option to show the cursor | Drag |
+| Zoom | Scroll | Pinch the right side of the scene with the joystick released |
 | Jump | Space | Up arrow button |
 | Glide | Jump again in midair | Jump again in midair |
 | Ascend after unlocking free flight | Hold Space while flying | Hold jump |
 | Descend after unlocking free flight | Hold Shift while flying | Hold wind button |
 | Talk to a nearby guide | E | Tap the talk prompt |
-| Map | M | Tap the minimap or choose World map from Pause |
+| Map | M | Tap the minimap or choose Pause → Adventure → World map |
 | Emotes | H for the menu or 1–6 | Tap the smile button |
 | Walk upstairs or downstairs | R or F from a landing | Tap Upstairs or Downstairs |
 | Inspect a hidden object | E | Tap the prompt |
@@ -38,7 +38,7 @@ Explore the lake and shrine town as Yuna or Ren. The east road goes up through C
 
 Click the clock or press Escape to choose the time and weather independently. Time advances through a full day in eleven minutes on Auto. Between 07:00 and 17:00, each in-game hour lasts 45 seconds. The other hours last 15 seconds. One short rain shower occurs in each cycle of twelve weather changes. Manual options hold the selected conditions until you change them. Footprints fade in snow, flowers respond to the weather and lanterns light up at night.
 
-The pause menu lets you switch characters. It also offers graphics presets and a way back to the trail without losing progress. Restart adventure asks once more before erasing progress. Audio starts muted. Photo mode hides the interface and exports the scene as a PNG. Choose Portrait in photo mode for a close look at the active character.
+**Pause → Settings** lets you adjust graphics, time, weather, sound and fullscreen. **Controls** shows the shortcuts for your device and lets you reset the camera. **Adventure** lets you switch characters, travel or return to the trail without losing progress. Restart adventure asks once more before erasing progress. Audio starts muted. Photo mode hides the interface and exports the scene as a PNG. Choose Portrait in photo mode for a close look at the active character.
 
 ## Cherry Grove
 
@@ -46,7 +46,7 @@ Open **M → Cherry Grove** or choose the pink flower on the western island. Fol
 
 ## Waterfall climbing
 
-Choose **Pause → Visit Sky Palace Falls** or approach any of the nine waterfalls. Surface first if you are diving. When the climb prompt appears, hold Space or the jump arrow until you reach the spring above. Releasing drops you back down. Hold again while beside the water to catch it. The upper pools are shallow enough to wade through. This route works before free flight unlocks.
+Choose **Pause → Adventure → Sky Palace Falls** or approach any of the nine waterfalls. Surface first if you are diving. When the climb prompt appears, hold Space or the jump arrow until you reach the spring above. Releasing drops you back down. Hold again while beside the water to catch it. The upper pools are shallow enough to wade through. This route works before free flight unlocks.
 
 ## Temples and exploration
 
@@ -58,7 +58,7 @@ There are five folded gold cranes hidden around the world. Approach one and pres
 
 On land, use 1 for Wave, 2 for Bow, 3 for Cheer, 4 for Salute and 5 for Dance. A gesture turns the active character toward the camera. Movement cancels the gesture. Number keys work in photo mode too.
 
-The game starts in **Ultra** and remembers the preset you select in Pause → Graphics when browser storage is available. Ultra targets the screen resolution up to 8.29 million pixels on desktop and 3.2 million on touch screens. It doubles the reflection texture width and height compared with Adaptive. Adaptive reduces resolution during sustained slowdowns and restores detail when the frame rate recovers. Battery saver lowers the resolution and updates reflections less often.
+The game starts in **Ultra** and remembers the preset you select in Pause → Settings → Graphics when browser storage is available. Ultra targets the screen resolution up to 8.29 million pixels on desktop and 3.2 million on touch screens. It doubles the reflection texture width and height compared with Adaptive. Adaptive reduces resolution during sustained slowdowns and restores detail when the frame rate recovers. Battery saver lowers the resolution and updates reflections less often.
 
 ## Mountain ring
 
@@ -79,7 +79,7 @@ The animals are non-hostile scenery. Lava flows are visual and safe to cross. We
 
 ## The Sunken Garden
 
-Open the pause menu and choose **Visit the Sunken Garden**. You can also enter the lake west of the bridge on foot, then press Q or tap Dive. Tap again for a deeper dive or hold to descend continuously. Swim with the usual movement controls. Press Space or tap jump once to return to the surface. You can swim under the bridge or cross on foot using the arched deck. The wreck hull and stone arch are solid, with an open passage under the arch. The kelp, coral and rigging are decorative.
+Choose **Pause → Adventure → Sunken Garden**. You can also enter the lake west of the bridge on foot, then press Q or tap Dive. Tap again for a deeper dive or hold to descend continuously. Swim with the usual movement controls. Press Space or tap jump once to return to the surface. You can swim under the bridge or cross on foot using the arched deck. The wreck hull and stone arch are solid, with an open passage under the arch. The kelp, coral and rigging are decorative.
 
 Two sea turtles circle the wreck. Look for translucent jellyfish near the kelp and the violet sponge garden. For the violet sponge garden, swim past the wreck toward the left side of the stone arch. Swim toward the kelp and tilt the camera up for a view through the leaves. The outer sea has a shallower seabed with colonies of coral, fish and kelp.
 

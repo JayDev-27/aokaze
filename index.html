@@ -6,6 +6,8 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
     />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="theme-color" content="#29546c" />
     <meta
       name="description"
@@ -78,6 +80,42 @@
         <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
         <symbol id="jump" viewBox="0 0 24 24"><path d="m4 13 8-9 8 9m-8-8v15M4 20h16" /></symbol>
         <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+        <symbol id="tune" viewBox="0 0 24 24">
+          <path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11" />
+          <circle cx="10" cy="6" r="2" />
+          <circle cx="15" cy="12" r="2" />
+          <circle cx="8" cy="18" r="2" />
+        </symbol>
+        <symbol id="compassIcon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="9" />
+          <path d="m16 8-2.5 5.5L8 16l2.5-5.5z" />
+        </symbol>
+        <symbol id="pad" viewBox="0 0 24 24">
+          <path
+            d="M7 6h10q3 0 4 5l1 6q-1 4-4 1l-3-3H9l-3 3q-3 3-4-1l1-6q1-5 4-5ZM6 11h4m-2-2v4m8-1h.2m1.8-2h.2"
+          />
+        </symbol>
+        <symbol id="peaks" viewBox="0 0 24 24">
+          <path d="M2 19 10 5l5 9 3-5 5 10ZM7 10l3 2 3-2" />
+        </symbol>
+        <symbol id="sunIcon" viewBox="0 0 24 24">
+          <circle cx="12" cy="12" r="4.5" />
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+        </symbol>
+        <symbol id="cloudIcon" viewBox="0 0 24 24">
+          <path d="M7 18a5 5 0 1 1 .4-10A6 6 0 0 1 19 10a4 4 0 0 1-1 8Z" />
+        </symbol>
+        <symbol id="expandIcon" viewBox="0 0 24 24">
+          <path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5" />
+        </symbol>
+        <symbol id="note" viewBox="0 0 24 24">
+          <path d="M8 17V6l12-3v12M8 10l12-3" />
+          <ellipse cx="5" cy="18" rx="3" ry="2.5" />
+          <ellipse cx="17" cy="16" rx="3" ry="2.5" />
+        </symbol>
+        <symbol id="playIcon" viewBox="0 0 24 24">
+          <path fill="currentColor" d="M6 4v16l13-8z" />
+        </symbol>
       </defs>
     </svg>
     <div id="film"></div>
@@ -160,58 +198,122 @@
     </div>
     <div id="message" role="status"></div>
     <div id="modal" hidden>
-      <section>
+      <section role="dialog" aria-modal="true" aria-label="Pause menu">
         <button id="back" aria-label="Close menu">
           <svg><use href="#close" /></svg>
         </button>
-        <div class="eyebrow">A O K A Z E</div>
-        <div id="menu">
-          <h1>The Wind Isles</h1>
-          <p id="story">Gather the five wind sigils to open the way to the Sky Palace.</p>
-          <div class="list">
-            <div>Move <b>W A S D</b></div>
-            <div>Look around <b>Right drag / Arrows</b></div>
-            <div>Fullscreen <b>V</b></div>
-            <div>Show cursor <b>Hold Alt / Option</b></div>
-            <div>Zoom <b>Scroll / Pinch</b></div>
-            <div>Sprint <b>Shift</b></div>
-            <div>Jump <b>Space</b></div>
-            <div id="glidehelp">Glide <b>Space in midair</b></div>
-            <div>Dive / Surface <b>Q / Space</b></div>
-            <div>Island map <b>M</b></div>
-            <div>Photo mode <b>P</b></div>
+        <div id="menu" hidden>
+          <aside>
+            <div class="banner">
+              <div class="eyebrow">Aokaze</div>
+              <strong>The Wind Isles</strong>
+            </div>
+            <nav aria-label="Pause menu">
+              <button id="settingsTab" aria-controls="settings" aria-pressed="true">
+                <svg aria-hidden="true"><use href="#tune" /></svg>Settings</button
+              ><button id="adventureTab" aria-controls="adventure" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#compassIcon" /></svg>Adventure</button
+              ><button id="bindingsTab" aria-controls="bindings" aria-pressed="false">
+                <svg aria-hidden="true"><use href="#pad" /></svg>Controls
+              </button>
+            </nav>
+            <button id="resume">
+              <svg aria-hidden="true"><use href="#playIcon" /></svg>Resume
+            </button>
+          </aside>
+          <div class="pages">
+            <header>
+              <svg aria-hidden="true"><use href="#star" /></svg>
+              <h1>Settings</h1>
+            </header>
+            <div id="settings">
+              <label
+                ><svg aria-hidden="true"><use href="#peaks" /></svg>Graphics<span class="choice"
+                  ><select id="quality">
+                    <option value="0">Adaptive</option>
+                    <option value="1">Ultra</option>
+                    <option value="2">Battery saver</option>
+                  </select></span
+                ></label
+              ><label
+                ><svg aria-hidden="true"><use href="#sunIcon" /></svg>Time of day<span class="choice"
+                  ><select id="light">
+                    <option value="cycle">Auto</option>
+                    <option value="7">Dawn</option>
+                    <option value="12">Day</option>
+                    <option value="17.8">Sunset</option>
+                    <option value="23">Night</option>
+                  </select></span
+                ></label
+              ><label
+                ><svg aria-hidden="true"><use href="#cloudIcon" /></svg>Weather<span class="choice"
+                  ><select id="weather">
+                    <option value="auto">Auto</option>
+                    <option value="sun">Clear</option>
+                    <option value="bloom">Bloom</option>
+                    <option value="rain">Rain</option>
+                    <option value="snow">Snow</option>
+                  </select></span
+                ></label
+              ><label
+                ><svg aria-hidden="true"><use href="#note" /></svg>Music &amp; sound<button
+                  class="toggle"
+                  type="button"
+                  id="menuSound"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Music and sound"
+                >
+                  <span>Off</span><i></i></button></label
+              ><label
+                ><svg aria-hidden="true"><use href="#expandIcon" /></svg>Fullscreen<button
+                  class="toggle"
+                  type="button"
+                  id="menuFull"
+                  role="switch"
+                  aria-checked="false"
+                  aria-label="Fullscreen"
+                >
+                  <span>Off</span><i></i></button
+              ></label>
+            </div>
+            <div id="adventure" hidden>
+              <p id="story">Gather the five wind sigils to open the way to the Sky Palace.</p>
+              <button id="openMap">
+                <svg aria-hidden="true"><use href="#compassIcon" /></svg>World map &amp; fast travel
+              </button>
+              <button id="falls">Sky Palace Falls</button>
+              <button id="reef">Sunken Garden</button>
+              <button id="switch">Play as Ren</button>
+              <button id="home">Return to trail</button>
+              <button id="restart" hidden>Restart adventure</button>
+            </div>
+            <div id="bindings" hidden>
+              <div class="keyList">
+                <div>Move<b class="keyboard">W A S D</b><b class="finger">Left stick</b></div>
+                <div>Look<b class="keyboard">Drag / Arrows</b><b class="finger">Swipe scene</b></div>
+                <div>Zoom<b class="keyboard">Wheel</b><b class="finger">Pinch right</b></div>
+                <div>Sprint<b class="keyboard">Shift</b><b class="finger">Hold wind</b></div>
+                <div>Jump<b class="keyboard">Space</b><b class="finger">Up arrow</b></div>
+                <div>Glide<b class="keyboard">Space midair</b><b class="finger">Jump midair</b></div>
+                <div>Dive<b class="keyboard">Q</b><b class="finger">Dive button</b></div>
+                <div>Surface<b class="keyboard">Space</b><b class="finger">Up arrow</b></div>
+                <div>Map<b class="keyboard">M</b><b class="finger">Minimap</b></div>
+                <div>Photo<b class="keyboard">P</b><b class="finger">Camera icon</b></div>
+                <div>Fullscreen<b class="keyboard">V</b><b class="finger">Corners icon</b></div>
+                <div class="keyboard">Cursor<b>Alt / Option</b></div>
+                <div class="finger">Emotes<b>Smile icon</b></div>
+              </div>
+              <div class="cameraTools">
+                <button id="mouseMode">Camera · Right drag</button>
+                <button id="resetCamera">Reset camera</button>
+              </div>
+            </div>
+            <div id="displayHint" role="status" hidden></div>
           </div>
-          <button id="openMap">World map &amp; fast travel</button>
-          <button id="falls">Visit Sky Palace Falls</button>
-          <button id="reef">Visit the Sunken Garden</button>
-          <button id="switch">Play as Ren</button>
-          <div id="skyControl">
-            <label
-              >Time<select id="light">
-                <option value="cycle">Auto</option>
-                <option value="7">Dawn</option>
-                <option value="12">Day</option>
-                <option value="17.8">Sunset</option>
-                <option value="23">Night</option>
-              </select></label
-            >
-            <label
-              >Weather<select id="weather">
-                <option value="auto">Auto</option>
-                <option value="sun">Clear</option>
-                <option value="bloom">Bloom</option>
-                <option value="rain">Rain</option>
-                <option value="snow">Snow</option>
-              </select></label
-            >
-          </div>
-          <button id="mouseMode">Camera · Hold right mouse</button>
-          <button id="quality">Graphics · Ultra</button>
-          <button id="home">Return to the trail</button>
-          <button id="restart" hidden>Restart adventure</button>
-          <button id="resume" class="primary">Resume</button>
         </div>
         <div id="map" hidden>
+          <div class="eyebrow">A O K A Z E</div>
           <h1>The Wind Isles</h1>
           <div class="atlas">
             <div class="mapArea">

@@ -51,7 +51,7 @@ Start on the shrine trail as **Yuna** or **Ren**. Collect five gold wind sigils 
 | Change character | **C** | Portrait |
 | Fullscreen | **V** | Fullscreen icon where supported |
 
-Choose **Pause → Camera** for free look, then click the scene. Hold **Alt** or **Option** to use the cursor. On a phone, play in landscape. Progress saves in the current browser when storage is available.
+Choose **Pause → Controls → Camera** for free look, then click the scene. Hold **Alt** or **Option** to use the cursor. On a phone, play in landscape. Progress saves in the current browser when storage is available.
 
 See the [player guide](GUIDE.md) for the [eight mountain biomes](GUIDE.md#mountain-ring), photo mode, emotes and hidden treasures.
 

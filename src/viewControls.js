@@ -1,7 +1,26 @@
+import { setToggle } from './pause.js'
 export function viewControls(canvas, rotate, blocked, say) {
   const full = document.querySelector('#fullscreen'),
     mode = document.querySelector('#mouseMode')
   const body = document.body
+  const menuFull = document.querySelector('#menuFull')
+  const hint = document.querySelector('#displayHint')
+  const root = document.documentElement
+  const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement)
+  const standalone = navigator.standalone || matchMedia('(display-mode: standalone)').matches
+  let hintTimer
+  function unavailable() {
+    const message = standalone
+      ? 'Already running as a standalone app.'
+      : /iPhone|iPad|iPod/.test(navigator.userAgent)
+        ? 'For fullscreen, choose Share → Add to Home Screen in Safari, then launch Aokaze from there.'
+        : 'Fullscreen is unavailable here. Open the game directly in a supported browser.'
+    if (document.querySelector('#menu').hidden) return say(message, 5000)
+    hint.textContent = message
+    hint.hidden = false
+    clearTimeout(hintTimer)
+    hintTimer = setTimeout(() => (hint.hidden = true), 5000)
+  }
   let free = false,
     alt = false,
     resume = false
@@ -20,7 +39,8 @@ export function viewControls(canvas, rotate, blocked, say) {
     }
   }
   const refresh = () => {
-    const active = !!document.fullscreenElement
+    const active = isFull() || standalone
+    setToggle(menuFull, active)
     full.setAttribute('aria-pressed', String(active))
     full.title = active ? 'Exit fullscreen (V)' : 'Fullscreen (V)'
     full.setAttribute('aria-label', full.title)
@@ -32,28 +52,34 @@ export function viewControls(canvas, rotate, blocked, say) {
       )
     body.classList.toggle('showCursor', alt)
   }
-  if (!document.fullscreenEnabled) full.hidden = true
-  full.onclick = async () => {
+  full.onclick = menuFull.onclick = async () => {
+    hint.hidden = true
     try {
-      if (document.fullscreenElement) {
+      if (isFull()) {
         release()
-        await document.exitFullscreen()
+        await (document.exitFullscreen || document.webkitExitFullscreen).call(document)
       } else {
-        await document.documentElement.requestFullscreen()
+        const request = root.requestFullscreen || root.webkitRequestFullscreen
+        if (!request || standalone) return unavailable()
+        await request.call(root)
         if (free) capture()
-        if (matchMedia('(pointer:fine)').matches) say('Hold Alt / Option for cursor · V to exit')
+        if (matchMedia('(pointer:fine)').matches && !blocked())
+          say('Hold Alt / Option for cursor · V to exit')
       }
     } catch {
-      say('Fullscreen unavailable in this browser')
+      unavailable()
     }
+    refresh()
   }
   mode.onclick = () => {
     free = !free
-    mode.textContent = free ? 'Camera · Free look' : 'Camera · Hold right mouse'
+    mode.textContent = free ? 'Camera · Free look' : 'Camera · Right drag'
     if (!free) release()
     else say('Click the scene for free look · Alt / Option for cursor', 4500)
   }
   document.addEventListener('fullscreenchange', refresh)
+  document.addEventListener('webkitfullscreenchange', refresh)
+  document.addEventListener('webkitfullscreenerror', unavailable)
   document.addEventListener('mousemove', (e) => {
     if (locked() && !alt) rotate(e.movementX, e.movementY)
   })
