@@ -204,6 +204,12 @@ export function ocean() {
  float a=n(p+vec2(t*.58,t))-.5,b=n(2.2*p-vec2(0.,t*1.3))-.5;
  float flicker=n(p*4.4+vec2(t*1.7,-t*2.4))-.5;
  vec2 slope=vec2(b+.27*flicker,a+.6*b+.28*flicker);
+ if(wake.z>0.){
+   vec2 offset=wp.xz-wake.xy;
+   float r=length(offset);
+   float wave=sin(23.*r-t*9.+1.4*b)*(1.-smoothstep(.14,1.+wake.w*.39,r));
+   slope+=offset/(r+.01)*wave*(.49+.82*wake.w);
+ }
  vec2 uv=rp.xy/rp.w*.5+.5+slope*vec2(.014,.039);
  vec3 refl=texture2D(reflection,uv).rgb;
  float f=pow(1.-clamp(v.y,0.,1.),3.);
@@ -228,13 +234,6 @@ export function ocean() {
   float life=fract(t*2.3+seed*13.);
   float radius=length(fract(cell)-.5);
   c+=wet*.36*(1.-life)*(1.-smoothstep(.012,.045,abs(radius-.47*life)))*(1.-smoothstep(3.,22.,dist));
- }
- if(wake.z>0.){
-   vec2 offset=wp.xz-wake.xy;
-   float r=length(offset);
-   float ring=mod(r-t*1.46+.035*sin(offset.x*9.+t)+.045*sin(offset.y*8.),.69);
-   float glint=(1.-smoothstep(.006,.047,abs(ring-.32)))*smoothstep(.18,.41,r)*(1.-smoothstep(.53,1.6+wake.w,r));
-   c+=vec3(.31,.56,.56)*glint*(.35+wake.w*.53);
  }
  if(snow>.03 && ((wp.x> -55.&&wp.x<42.&&wp.z> -16.&&wp.z<46.)||distance(wp.xz,vec2(-8.6,75.5))<9.)){
    vec2 P=wp.xz*.46+vec2(n(wp.xz*1.3),n(wp.xz*1.1+3.))*.066;

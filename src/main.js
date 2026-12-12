@@ -1,3 +1,4 @@
+import { splashes } from './splashes.js'
 import { pauseMenu, setToggle } from './pause.js'
 import { gamePoint, holdControl, pinchZoom, stickVector } from './touch.js'
 import { presets, initialPreset, renderScale, adaptiveScale } from './graphics.js'
@@ -135,6 +136,7 @@ const lights = wildlife(),
 await stage('Scattering petals', 62)
 const updateGrove = blossomGrove()
 await stage('Gathering the travellers', 69)
+const contacts = splashes()
 const party = [makeYuna(), makeYuna(3)]
 let yuna = party[0],
   p = yuna.root.position
@@ -1156,7 +1158,9 @@ function draw(ms) {
   const foot = floor(p.x, p.z)
   heroY = onGround ? lerp(heroY, p.y, sat(dt * 32)) : p.y
   const submerged = underwater()
-  wake.value.set(p.x, p.z, Number(swimming), sat(speed / 3))
+  const ice = frozen(p.x, p.z, snow.value)
+  wake.value.set(p.x, p.z, Number(swimming && !submerged && !ice), sat(speed / 3))
+  for (const other of party) if (other !== yuna) other.damp.step(dt, false, 0, false, 0)
   document.body.classList.toggle('submerged', submerged)
   waterAudio(submerged)
   // Mix into a planted wade when the boots can touch the lake bed.
@@ -1179,6 +1183,7 @@ function draw(ms) {
   )
   const body = yuna.root.children[0]
   body.position.y += heroY - p.y
+  contacts.step(dt, yuna, swimming, climb, speed, ice)
   shadow.position.set(p.x, foot + 0.042, p.z)
   let sx = floor(p.x - 0.16, p.z) - floor(p.x + 0.16, p.z),
     sz = floor(p.x, p.z - 0.16) - floor(p.x, p.z + 0.16)

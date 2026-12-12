@@ -1,3 +1,4 @@
+import { streamFlow, streamContacts } from './splashes.js'
 import { cascades, streamRadius } from './currents.js'
 import { T, scene, group, Batch, grid, mesh, col, clock, noise, sin, cos, tau, fb } from './core.js'
 import { isles } from './land.js'
@@ -10,20 +11,41 @@ const sheet = new T.ShaderMaterial({
   side: T.DoubleSide,
   transparent: true,
   depthWrite: false,
-  uniforms: waterUniforms,
-  vertexShader: `varying vec2 st;uniform float now;varying float dist;
+  uniforms: { ...waterUniforms, streamFlow, streamContacts },
+  vertexShader: `varying vec3 hitPos;varying vec2 st;uniform float now;varying float dist;
  void main(){
   st=uv;vec3 p=position;
   p.z+=uv.y*(.117*sin(uv.x*33.+now*2.-uv.y*13.)+.29*sin(uv.y*7.+now*1.8));
   p.x+=.16*uv.y*sin(uv.y*11.+now*1.7);
+  hitPos=(modelMatrix*vec4(p,1.)).xyz;
   vec4 m=modelViewMatrix*vec4(p,1.);dist=-m.z;gl_Position=projectionMatrix*m;
  }`,
-  fragmentShader: `varying vec2 st;uniform float now,night,dusk,cloud;varying float dist;
+  fragmentShader: `varying vec3 hitPos;
+ uniform vec2 streamFlow;
+ uniform vec3 streamContacts[4];
+ varying vec2 st;uniform float now,night,dusk,cloud;varying float dist;
  ${textureCode}
  ${color}
  void main(){
   float v=st.y;
   float u=st.x+.013*sin(v*13.+now*1.7)+.022*v*valueNoise(st*vec2(14.,28.)-vec2(0.,now*11.));
+  // The fingers and boots split the sheet. Each wake opens out
+  // downstream and breaks into froth along the two outer ridges.
+  float trough=0.,rim=0.;
+  if(dot(streamFlow,streamFlow)>.5 && dist<20.){
+    for(int j=0;j<4;j++){
+      vec3 delta=hitPos-streamContacts[j];
+      float y=-delta.y;
+      float mask=(1.-smoothstep(.12,1.56,y))*smoothstep(-.22,.025,y)
+        *(1.-smoothstep(.52,1.15,abs(dot(delta.xz,streamFlow))));
+      float x=dot(delta.xz,vec2(streamFlow.y,-streamFlow.x))+.03*sin(21.*y-now*15.);
+      float d=abs(x)-.12-.24*max(0.,y);
+      float ridge=mask*(1.-smoothstep(.02,.103,abs(d)));
+      rim=max(rim,ridge);
+      trough=max(trough,mask*(1.-smoothstep(-.12,.04,d)));
+      u+=sign(x)*.039*ridge;
+    }
+  }
   float t=v*11.-now*4.7;
   float stream=valueNoise(vec2(u*13.,t*.23));
   float fine=valueNoise(vec2(u*73.,t*.87));
@@ -34,7 +56,9 @@ const sheet = new T.ShaderMaterial({
   vec3 c=mix(vec3(.15,.64,.76),vec3(.96,1.,1.),froth);
   c=mix(c,vec3(.71,.88,1.),smoothstep(76.,220.,dist));
   float a=(1.-smoothstep(.39,.535,edge))*(.19+.66*lace+.24*stream+.13*v);
-  gl_FragColor=vec4(light(c),a);
+  c=mix(c,vec3(.021,.29,.46),trough*(.85-.23*spray));
+  c+=rim*(.61+.44*spray);
+  gl_FragColor=vec4(light(c),max(a,.86*max(trough,rim)));
  }`,
 })
 const spray = new T.ShaderMaterial({

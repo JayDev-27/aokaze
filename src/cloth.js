@@ -285,7 +285,7 @@ export function wardrobe(body, chest, legs, arms, hem) {
     pieces.push(update)
     return mesh
   }
-  function step(t, dt, speed, flight, turn, vertical, water) {
+  function step(t, dt, speed, flight, turn, vertical, water, soaked = 0) {
     if (dt <= 0) return
     hem?.fill(0)
     chest.updateMatrix()
@@ -326,15 +326,16 @@ export function wardrobe(body, chest, legs, arms, hem) {
     const flutter = 0.076 + 0.165 * speedWind + 0.08 * flight
     // Buoyancy lifts the loose ends when hovering. Flow straightens
     // them into the slipstream at speed, with extra drag on turns.
+    const weight = 1 - 0.36 * soaked
     const lift = 0.52 - 0.28 * speedWind + 0.105 * sin(1.95 * t) + 0.07 * floor.z
     const current = 0.135 * sin(1.51 * t) - 0.51 * turn
     for (const update of pieces)
       update(
         t,
         dt,
-        lerp(air, lift, water),
-        lerp(cross, current, water),
-        lerp(flutter, 0.23, water),
+        lerp(air * weight, lift, water),
+        lerp(cross * weight, current, water),
+        lerp(flutter * weight, 0.23, water),
         flight,
         water,
       )

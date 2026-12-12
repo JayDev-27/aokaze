@@ -13,9 +13,9 @@ export function hairMotion(male) {
   const limbs = Array.from({ length: 6 }, () => v())
   let wind = 0,
     side = 0
-  function step(t, dt, speed, flight, turn, bob, tilt, water, arms, neck = 0) {
+  function step(t, dt, speed, flight, turn, bob, tilt, water, arms, neck = 0, soaked = 0) {
     const moving = sat(speed / 9)
-    const flow = lerp(Math.max(moving, flight), 0.34 + 0.61 * moving, water)
+    const flow = lerp(Math.max(moving, flight) * (1 - 0.33 * soaked), 0.34 + 0.61 * moving, water)
     if (dt <= 0) return
     clearance.value = sat(flight * 30)
     if (arms)
@@ -43,7 +43,8 @@ export function hairMotion(male) {
       let roll = 0.055 * sin(t * 2.08) + 0.036 * sin(t * 3.4) - 0.51 * side
       // Compensate for the raised chin. In water the tie trails along
       // the spine and a slow current travels out to the loose ends.
-      pitch = lerp(pitch, neck + 0.27 + 0.12 * sin(t * 1.87), water)
+      pitch = lerp(pitch * (1 - 0.19 * soaked), neck + 0.27 + 0.12 * sin(t * 1.87), water)
+      roll *= 1 - 0.38 * soaked
       roll += water * (0.137 * cos(t * 1.62) - 0.09 * side)
       for (let i = 0; i < segments; i++) {
         const j = joints[i],
@@ -185,6 +186,7 @@ const shading = `
 varying vec3 hairTangent;
 varying vec3 comb;
 uniform float raven;
+uniform vec2 moisture;
 `
 function silkHair(motion, male, midnight, head) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
@@ -199,6 +201,7 @@ function silkHair(motion, male, midnight, head) {
       chain: { value: motion.pins },
       breeze: { value: motion.breeze },
       segmentLength: { value: motion.length },
+      moisture: { value: motion.moisture ?? new T.Vector2() },
       raven: { value: Number(midnight) },
       grip: { value: male ? v(0, -0.103, 0.236) : v(0, 0.138, 0.295) },
     })
@@ -236,6 +239,15 @@ function silkHair(motion, male, midnight, head) {
      vec3 highlight=mix(vec3(.36,.31,.33),vec3(.114,.13,.19),raven);
      outgoingLight=(outgoingLight+.13*diffuseColor.rgb)*(1.+detail*f);
      outgoingLight+=highlight*(glint+.24*veil+.27*rim)*bands;
+     if(moisture.x>0.){
+       float damp=moisture.x*(1.+(1.-moisture.x)*(.65*(comb.y-.5)+.17*sin(u*4.)));
+       float sheen=exp(-pow(abs(across+.075+.028*sin(u*4.))*13.,2.));
+       float locks=.67+.33*cos(4.*u+.7*sin(8.*comb.y+comb.z));
+       float light=clamp(length(outgoingLight)*1.4,.19,1.);
+       vec3 glossy=outgoingLight*vec3(.45,.51,.61)*(.71+.34*locks)
+         +vec3(.64,.83,1.)*(.93*sheen*locks+.17*rim)*light;
+       outgoingLight=mix(outgoingLight,glossy,damp);
+     }
      #include <opaque_fragment>`,
       )
   }

@@ -1,3 +1,4 @@
+import { moisture, wetSilk } from './moisture.js'
 import { aquatics } from './aquatics.js'
 import { gait } from './locomotion.js'
 import { wardrobe } from './cloth.js'
@@ -1131,6 +1132,21 @@ export function makeYuna(style = 0) {
       if (m.material === silkMat) m.material = brocade
     })
   }
+  const damp = moisture()
+  if (fabric) {
+    hairFlow.moisture = damp.state
+    const fabrics = new Map()
+    root.traverse((m) => {
+      const source = m.material
+      if (source !== silkMat && source !== renMat) return
+      if (!fabrics.has(source)) {
+        const layer = wetSilk(silk(), damp.state)
+        layer.map = source.map
+        fabrics.set(source, layer)
+      }
+      m.material = fabrics.get(source)
+    })
+  }
   const gestures = gestureRig(body, chest, head, arms)
   const steps = gait(male)
   const water = aquatics(male, body, chest, head, arms, legs)
@@ -1148,6 +1164,8 @@ export function makeYuna(style = 0) {
   return {
     root,
     emote: gestures.play,
+    damp,
+    contacts: [head, ...arms.map((a) => a[3]), ...legs.map((l) => l[3])],
     update(
       t,
       dt,
@@ -1163,6 +1181,7 @@ export function makeYuna(style = 0) {
       remaining = Infinity,
       afloat = 1,
     ) {
+      damp.step(dt, swim, submerged, climbing, speed)
       const ease = 1 - Math.exp(-dt * 14)
       run = lerp(run, sat(speed / 5), ease)
       air = lerp(air, Number(jump), jump ? ease : 1 - Math.exp(-dt * 29))
@@ -1283,7 +1302,7 @@ export function makeYuna(style = 0) {
       chest.position.z -= 0.108 * sin(chest.rotation.x)
       chest.position.y += 0.108 * (1 - cos(chest.rotation.x))
       express(dt, t, run, dash, wingSpread, bank, compression, rise, gestures, swim)
-      fabric?.step(t, dt, speed, wingSpread, bank, vertical, flow)
+      fabric?.step(t, dt, speed, wingSpread, bank, vertical, flow, damp.state.y)
       hairFlow.step(
         t,
         dt,
@@ -1295,6 +1314,7 @@ export function makeYuna(style = 0) {
         flow,
         arms,
         head.rotation.x,
+        damp.state.x,
       )
       mount.visible = wingSpread > 0.035
       mount.scale.set(1, wingSpread, wingSpread)
