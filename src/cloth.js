@@ -17,19 +17,31 @@ function clothGrid() {
     const h = Math.min(dt, 0.1) / steps
     for (let s = 0; s < steps; s++) {
       const time = t - (steps - 1 - s) * h
+      const current = time * 0.38
       for (let j = 1; j <= rows; j++) {
         const f = j / rows
-        const k = (32 - 12 * f) / weight
+        const k = ((32 - 12 * f) / weight) * (1 - 0.22 * water)
         const drag = (1.23 + 0.43 * water) * k
         for (let i = 0; i <= columns; i++) {
           const n = j * stride + i,
             u = i / columns,
             l = i ? n - 1 : n,
             r = i < columns ? n + 1 : n
-          const wave =
+          const breeze =
             sin(time * 6.7 - f * 6.2 + phase + u * 4.8) + 0.51 * sin(time * 10.9 - f * 9 - u * 7.3)
+          const ripple =
+            sin(current * 6.7 - 4.2 * f + phase + 2 * u) + 0.32 * cos(current * 10.5 - 5 * f + phase)
+          const wave = lerp(breeze, ripple, water)
           const wind = load * (0.77 + 0.32 * f) + flutter * wave * (0.34 + 0.66 * f)
-          const side = cross + flutter * 0.66 * cos(time * 5.2 - 5 * f + 3 * u + phase)
+          const side =
+            cross +
+            flutter *
+              0.66 *
+              lerp(
+                cos(time * 5.2 - 5 * f + 3 * u + phase),
+                cos(current * 4.8 - 3 * f + phase + u),
+                water,
+              )
           const bend = lerp(wind, pitch[n - stride], j === 1 ? 0 : 0.64)
           const twist = lerp(side, roll[n - stride], j === 1 ? 0 : 0.62)
           dp[n] +=
@@ -91,7 +103,7 @@ const fabrics = {
   sleeve: { weight: 0.71, flow: 0.29 },
   ribbon: { weight: 0.65, flow: 0.86 },
 }
-export function wardrobe(body, chest, legs, arms) {
+export function wardrobe(body, chest, legs, arms, hem) {
   const pieces = []
   const hands = [legCapsule(), legCapsule()]
   const floor = new T.Vector3()
@@ -101,8 +113,8 @@ export function wardrobe(body, chest, legs, arms) {
   function fitWaist(p, margin) {
     torso.copy(p).applyMatrix4(toChest)
     if (torso.y < 0 || torso.y > 0.28) return
-    const w = 0.145 + margin,
-      d = 0.112 + margin
+    const w = 0.15 + margin,
+      d = 0.116 + margin
     const r = torso.x ** 2 / (w * w) + torso.z ** 2 / (d * d)
     if (r < 1 && r > 0) {
       const expand = 1 / Math.sqrt(r)
@@ -214,7 +226,7 @@ export function wardrobe(body, chest, legs, arms) {
             // A low crouch gathers the train against the ground. Redirect
             // excess length rearwards so the hem does not flatten into a disk.
             const low = 0.016 - body.position.y - p.dot(floor)
-            if (low > 0) {
+            if (low > 0 && water < 0.05) {
               p.z += 0.72 * low
               p.addScaledVector(floor, low - 0.72 * low * floor.z)
             }
@@ -222,8 +234,11 @@ export function wardrobe(body, chest, legs, arms) {
             if (kind === 'sash' || kind === 'train') {
               for (const hand of hands) hand.project(p, false, 0, 0.069)
             }
-            const pad = kind === 'wrap' ? 0 : kind === 'train' ? 0.014 : 0.026
+            const pad = kind === 'wrap' ? 0.004 : kind === 'train' ? 0.014 : 0.026
             for (let k = 0; k < 4; k++) capsules[k].project(p, k % 2 === 0, pad)
+            // A raised knee can push cloth against the other thigh.
+            if (lift > 0.74 && Math.abs(p.x) < 0.15)
+              for (let k = 0; k < 4; k += 2) capsules[k].project(p, true, pad)
           }
           if (!wrapped && kind !== 'sash') {
             p.applyMatrix4(toChest)
@@ -243,6 +258,13 @@ export function wardrobe(body, chest, legs, arms) {
               }
             }
             p.applyMatrix4(chest.matrix)
+          }
+          // Record the outside of the moving train in hip space. Give
+          // each sample to both adjacent height bands for interpolation.
+          if (hem && (wrapped || cape || kind === 'sash') && p.z > 0 && p.y < 0.2) {
+            const band = Math.min(8, Math.floor((0.2 - p.y) * 8))
+            hem[band] = Math.max(hem[band], p.z)
+            hem[band + 1] = Math.max(hem[band + 1], p.z)
           }
           if (!wrapped) p.applyMatrix4(inverse)
           if (sleeve) {
@@ -265,6 +287,7 @@ export function wardrobe(body, chest, legs, arms) {
   }
   function step(t, dt, speed, flight, turn, vertical, water) {
     if (dt <= 0) return
+    hem?.fill(0)
     chest.updateMatrix()
     toChest.copy(chest.matrix).invert()
     body.updateMatrix()
@@ -301,7 +324,20 @@ export function wardrobe(body, chest, legs, arms) {
       0.012 * Math.max(-8, Math.min(8, vertical))
     const cross = gust * cos(yaw) - 0.32 * turn + 0.039 * sin(3.1 * t)
     const flutter = 0.076 + 0.165 * speedWind + 0.08 * flight
-    for (const update of pieces) update(t, dt, air, cross, flutter, flight, water)
+    // Buoyancy lifts the loose ends when hovering. Flow straightens
+    // them into the slipstream at speed, with extra drag on turns.
+    const lift = 0.52 - 0.28 * speedWind + 0.105 * sin(1.95 * t) + 0.07 * floor.z
+    const current = 0.135 * sin(1.51 * t) - 0.51 * turn
+    for (const update of pieces)
+      update(
+        t,
+        dt,
+        lerp(air, lift, water),
+        lerp(cross, current, water),
+        lerp(flutter, 0.23, water),
+        flight,
+        water,
+      )
   }
   return { attach, step }
 }

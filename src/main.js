@@ -1146,6 +1146,7 @@ function draw(ms) {
   clock.value = elapsed
   patrolUpdate(elapsed)
   const prevX = p.x,
+    prevY = p.y,
     prevZ = p.z,
     prevYaw = yuna.root.rotation.y
   if (!modal && !tour) movement(dt)
@@ -1158,20 +1159,26 @@ function draw(ms) {
   wake.value.set(p.x, p.z, Number(swimming), sat(speed / 3))
   document.body.classList.toggle('submerged', submerged)
   waterAudio(submerged)
+  // Mix into a planted wade when the boots can touch the lake bed.
+  // Retain swim controls and bridge limits throughout the transition.
+  const afloat = swimming ? smooth(0, 0.42, waterline - foot) : 0
   yuna.update(
     elapsed,
     dt,
     onGround && dt ? Math.min(speed, hypot(p.x - prevX, p.z - prevZ) / dt) : speed,
-    !onGround || swimming,
+    swimming ? afloat > 0.5 : !onGround,
     glide,
     swimming,
     swimming ? smooth(0, 1.25, waterline - p.y) : 0,
     !!climb,
     dt && speed > 0.7 ? clamp(diff(yuna.root.rotation.y - prevYaw) / (dt * 7), -1, 1) : 0,
     vy,
+    dt && (swimming || climb) ? clamp((p.y - prevY) / dt, -3.65, 6.6) : 0,
+    climb ? climb.y - p.y : Infinity,
+    afloat,
   )
   const body = yuna.root.children[0]
-  body.position.y += heroY - p.y + (swimming ? 0.075 * sin(elapsed * 4) : 0)
+  body.position.y += heroY - p.y
   shadow.position.set(p.x, foot + 0.042, p.z)
   let sx = floor(p.x - 0.16, p.z) - floor(p.x + 0.16, p.z),
     sz = floor(p.x, p.z - 0.16) - floor(p.x, p.z + 0.16)

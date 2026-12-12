@@ -1,3 +1,4 @@
+import { aquatics } from './aquatics.js'
 import { gait } from './locomotion.js'
 import { wardrobe } from './cloth.js'
 import { groom } from './hair.js'
@@ -679,7 +680,7 @@ export function makeYuna(style = 0) {
     arms = [],
     tails = [],
     wings = []
-  const fabric = !style || male ? wardrobe(body, chest, legs, arms) : null
+  const fabric = !style || male ? wardrobe(body, chest, legs, arms, hairFlow.hem) : null
   function dress(kind, side, parent, tile, geometry) {
     const panel = drape(parent, tile, geometry)
     fabric?.attach(panel, kind, side)
@@ -1132,6 +1133,7 @@ export function makeYuna(style = 0) {
   }
   const gestures = gestureRig(body, chest, head, arms)
   const steps = gait(male)
+  const water = aquatics(male, body, chest, head, arms, legs)
   let wingSpread = 0,
     run = 0,
     air = 0,
@@ -1157,6 +1159,9 @@ export function makeYuna(style = 0) {
       climbing = false,
       turn = 0,
       vertical = 0,
+      waterSpeed = climbing ? 6.6 : 0,
+      remaining = Infinity,
+      afloat = 1,
     ) {
       const ease = 1 - Math.exp(-dt * 14)
       run = lerp(run, sat(speed / 5), ease)
@@ -1270,49 +1275,15 @@ export function makeYuna(style = 0) {
           0.088 * run * cos(cycle * 2 - j * 0.71)
         s.rotation.z = 0.12 * sin(t * 2.6 + j * 0.52) + (male ? 0.06 : 0.18)
       })
-      const stroke = sin(t * 3.55)
       if (!swim) gestures.step(dt, speed > 0.38 || jump || glide)
-      if (!swim && !climbing) steps.legsPose(legs, body, t, air, wingSpread, bank, dash, gestures)
-      if (swim) {
-        body.rotation.x = lerp(-0.38 - 0.52 * run, -1.19, submerged)
-        body.position.y += (1 - submerged) * 0.089 * run
-        body.rotation.y = 0.092 * stroke
-        chest.rotation.x = -0.04
-        chest.rotation.y = 0.11 * stroke
-        head.rotation.x = lerp(0.42, 0.83, submerged)
-        for (const [arm, elbow, i] of arms) {
-          arm.rotation.x = lerp(1.08, 1.58, submerged) + lerp(0.51, 0.98, submerged) * stroke
-          arm.rotation.z = i * (1.12 + 0.49 * cos(t * 3.55))
-          elbow.rotation.x = 0.34 + 0.4 * stroke
-        }
-        for (const [leg, knee, i, ankle] of legs) {
-          ankle.rotation.set(-0.37, 0, 0)
-          leg.rotation.set(0.12 + i * 0.32 * sin(6 * t), 0, i * 0.071)
-          knee.rotation.x = -0.3 - 0.21 * i * cos(6 * t)
-        }
-      }
+      steps.legsPose(legs, body, t, air, wingSpread, bank, dash, gestures)
+      const flow = water.step(dt, speed, swim, submerged, climbing, bank, waterSpeed, remaining, afloat)
       if (swim) gestures.step(dt, true, submerged < 0.1 && speed < 0.38)
-      if (climbing) {
-        const step = sin(t * 9)
-        chest.rotation.y = step * 0.23
-        chest.rotation.x = -0.18
-        head.rotation.x = 0.49
-        for (const [arm, elbow, i] of arms) {
-          arm.rotation.x = 1.89 + i * 0.87 * step
-          arm.rotation.z = i * 0.34
-          elbow.rotation.x = 0.82 - i * 0.58 * step
-        }
-        for (const [leg, knee, i, ankle] of legs) {
-          ankle.rotation.set(-0.19, 0, 0)
-          leg.rotation.set(0.72 - i * 0.58 * step, 0, i * 0.115)
-          knee.rotation.x = -0.92 + i * 0.52 * step
-        }
-      }
       // Pivot around the obi so the lower edge follows the abdomen.
       chest.position.z -= 0.108 * sin(chest.rotation.x)
       chest.position.y += 0.108 * (1 - cos(chest.rotation.x))
       express(dt, t, run, dash, wingSpread, bank, compression, rise, gestures, swim)
-      fabric?.step(t, dt, speed, wingSpread, bank, vertical, submerged)
+      fabric?.step(t, dt, speed, wingSpread, bank, vertical, flow)
       hairFlow.step(
         t,
         dt,
@@ -1321,8 +1292,9 @@ export function makeYuna(style = 0) {
         bank,
         run * (1 - air) * sin(2 * cycle - 0.86),
         body.rotation.x + chest.rotation.x + head.rotation.x,
-        submerged,
+        flow,
         arms,
+        head.rotation.x,
       )
       mount.visible = wingSpread > 0.035
       mount.scale.set(1, wingSpread, wingSpread)

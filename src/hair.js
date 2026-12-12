@@ -13,9 +13,9 @@ export function hairMotion(male) {
   const limbs = Array.from({ length: 6 }, () => v())
   let wind = 0,
     side = 0
-  function step(t, dt, speed, flight, turn, bob, tilt, water, arms) {
+  function step(t, dt, speed, flight, turn, bob, tilt, water, arms, neck = 0) {
     const moving = sat(speed / 9)
-    const flow = Math.max(moving, flight)
+    const flow = lerp(Math.max(moving, flight), 0.34 + 0.61 * moving, water)
     if (dt <= 0) return
     clearance.value = sat(flight * 30)
     if (arms)
@@ -37,15 +37,23 @@ export function hairMotion(male) {
     for (let n = 0; n < count; n++) {
       wind = lerp(wind, flow, 1 - Math.exp(-10 * h))
       side = lerp(side, turn, 1 - Math.exp(-13 * h))
-      let pitch = 0.17 + 0.55 * wind + 0.085 * flight + 0.07 * bob + 0.05 * sin(t * 2.7) + 0.16 * water
+      let pitch = 0.17 + 0.55 * wind + 0.085 * flight + 0.07 * bob + 0.05 * sin(t * 2.7)
       // Bowing brings the head forward. Gravity pulls the tail back down.
       pitch = Math.max(-0.55, pitch + Math.min(0, tilt + 0.34) * 0.95)
       let roll = 0.055 * sin(t * 2.08) + 0.036 * sin(t * 3.4) - 0.51 * side
+      // Compensate for the raised chin. In water the tie trails along
+      // the spine and a slow current travels out to the loose ends.
+      pitch = lerp(pitch, neck + 0.27 + 0.12 * sin(t * 1.87), water)
+      roll += water * (0.137 * cos(t * 1.62) - 0.09 * side)
       for (let i = 0; i < segments; i++) {
         const j = joints[i],
           r = (i + 1) / segments
-        const k = 34 - 11 * r
-        const drift = 0.021 * sin(2.4 * t - r * 4) + 0.015 * wind * sin(t * 6 - r * 6)
+        const k = (34 - 11 * r) * (1 - 0.36 * water)
+        const drift = lerp(
+          0.021 * sin(2.4 * t - r * 4) + 0.015 * wind * sin(t * 6 - r * 6),
+          0.046 * sin(t * 1.96 - r * 4.1),
+          water,
+        )
         j.dp += ((pitch - j.pitch) * k * k - 1.54 * k * j.dp) * h
         j.dr += ((roll - j.roll) * k * k - 1.46 * k * j.dr) * h
         j.pitch += j.dp * h
@@ -62,7 +70,7 @@ export function hairMotion(male) {
     breeze.set(t, wind, side, bob)
   }
   step(0, 1 / 120, 0, 0, 0, 0, 0, 0)
-  return { step, pins, breeze, length, clearance, limbs }
+  return { step, pins, breeze, length, clearance, limbs, hem: new Float32Array(10) }
 }
 
 const vertex = `
@@ -74,6 +82,7 @@ uniform vec3 grip;
 uniform mat4 headPose;
 uniform mat4 torsoPose;
 uniform vec3 limbs[6];
+uniform float hem[10];
 uniform float clearance;
 uniform float segmentLength;
 // Slide the loose ends over the outer contour of the animated sleeve.
@@ -97,9 +106,8 @@ vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
  float loose=strand.y;
  float tip=uv.y*uv.y;
  float wave=sin(time*3.1+phase-uv.y*4.7)+.45*sin(time*6.3+phase*3.-uv.y*8.);
- if(strand.z>.5){
+ if(strand.z>.5 && p.y<grip.y){
    vec3 local=p-grip;
-   if(local.y>=0.)return p;
    float at=clamp(-local.y/segmentLength,0.,${segments}.0-.00001);
    int n=int(floor(at));
    // Blend neighbouring tangents at each joint so the glossy streaks
@@ -119,7 +127,7 @@ vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
    p.x+=flex*tip*(.016+.029*wind)*loose*wave;
    p+=back*flex*tip*(.01+.035*wind)*loose*cos(phase+time*4.7-uv.y*6.);
    p+=side*flex*tip*(.015+.021*wind)*sin(phase*4.+uv.y*5.);
- }else{
+ }else if(strand.z<.5){
    // Short, face-framing locks lift outwards, clear of eyes and collar.
    float free=tip*smoothstep(.12,.44,uv.y);
    float fall=smoothstep(.02,.46,-p.y);
@@ -142,7 +150,10 @@ vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
    vec3 hip=(torsoPose*vec4(q,1.)).xyz;
    float waist=1.-smoothstep(.09,.27,hip.y);
    float train=.241+.43*max(0.,.1-hip.y);
-   q.z+=waist*max(0.,train-hip.z);
+   float band=clamp((.2-hip.y)*8.,0.,8.999);
+   int j=int(band);
+   float cloth=mix(hem[j],hem[j+1],fract(band))+.029;
+   q.z+=waist*max(0.,max(train,cloth)-hip.z)/max(.65,torsoPose[2].z);
  }else{
    // Slide side locks over the front of each shoulder.
    float fall=1.-smoothstep(.491,.545,q.y);
@@ -183,6 +194,7 @@ function silkHair(motion, male, midnight, head) {
       headPose: { value: head.matrix },
       torsoPose: { value: head.parent.matrix },
       limbs: { value: motion.limbs },
+      hem: { value: motion.hem },
       clearance: motion.clearance,
       chain: { value: motion.pins },
       breeze: { value: motion.breeze },
