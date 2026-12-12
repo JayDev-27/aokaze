@@ -102,11 +102,11 @@ export function waterfowl() {
       ring.layers.set(1)
       ring.rotation.x = -pi * 0.5
       root.scale.setScalar((type ? 0.71 : 1.08) * (young ? 0.54 : 1))
-      flocks.push({ root, body, head, ring, x, z, rx, rz, i, young, offset: v() })
+      flocks.push({ root, body, head, ring, x, z, rx, rz, i, young, type, offset: v() })
     }
   }
-  return (p, t) => {
-    for (const { root, body, head, ring, x, z, rx, rz, i, young, offset } of flocks) {
+  return (p, t, encounter) => {
+    for (const { root, body, head, ring, x, z, rx, rz, i, young, type, offset } of flocks) {
       root.visible = hypot(p.x - x, p.z - z) < 77
       if (!root.visible) continue
       const a = t * 0.155 + x * 0.37 - i * 0.34
@@ -123,13 +123,19 @@ export function waterfowl() {
       }
       const fly = sat((snow.value - 0.29) * 3.9)
       root.position.set(X, Math.max(0, height(X, Z)) + 0.01 + fly * 0.081, Z)
+      const joy = encounter.visit(root, type ? 'duck' : 'swan', root.scale.y * 1.06)
       ring.visible = fly < 0.67
       root.rotation.y = Math.atan2(-rx * sin(a), rz * cos(a))
-      body.rotation.z = 0.042 * sin(2.4 * t + i)
+      body.rotation.z = joy * 0.14 * sin(t * 12) + 0.042 * sin(2.4 * t + i)
       body.position.y = 0.018 * sin(2.2 * t + i)
       head.position.y = 0.25 + body.position.y
-      head.rotation.y = 0.47 * sin(t * 1.12 + i * 5) + 0.22 * cos(3 * t)
-      head.rotation.x = 0.17 * sin(t * 2 + i) + 1.52 * Math.max(0, sin(t * 0.74 + i * 2)) ** 12
+      const turn = Math.atan2(p.x - X, p.z - Z) - root.rotation.y
+      head.rotation.y =
+        joy * Math.atan2(sin(turn), cos(turn)) * 0.46 + 0.47 * sin(t * 1.12 + i * 5) + 0.22 * cos(3 * t)
+      head.rotation.x =
+        joy * 0.45 * sin(t * 11) +
+        0.17 * sin(t * 2 + i) +
+        1.52 * Math.max(0, sin(t * 0.74 + i * 2)) ** 12
     }
   }
 }

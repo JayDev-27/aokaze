@@ -162,6 +162,27 @@ export function height(x, z) {
   }
   return h
 }
+// Use the same triangle diagonal and vertex heights as the rendered terrain.
+// Plant roots on a slope can be several centimetres away from the analytic height.
+const terrainSize = 448
+let terrainVertices
+export function soil(x, z) {
+  if (!terrainVertices || x * x + z * z >= start * start) return height(x, z)
+  const u = ((x + 84) * terrainSize) / 244,
+    w = ((z + 84) * terrainSize) / 244
+  if (u < 0 || w < 0 || u >= terrainSize || w >= terrainSize) return height(x, z)
+  const i = Math.floor(u),
+    j = Math.floor(w),
+    a = u - i,
+    b = w - j,
+    stride = terrainSize + 1
+  const k = (i + j * stride) * 3 + 1,
+    next = k + stride * 3,
+    p = terrainVertices
+  return a + b <= 1
+    ? (1 - a - b) * p[k] + a * p[k + 3] + b * p[next]
+    : (a + b - 1) * p[next + 3] + (1 - b) * p[k + 3] + (1 - a) * p[next]
+}
 export function ground(x, z) {
   return bridge(x, z) ? deck(z) : height(x, z)
 }
@@ -198,7 +219,7 @@ export async function terrain(paintFrame) {
   })
   detail.wrapS = detail.wrapT = T.RepeatWrapping
   detail.repeat.set(44, 44)
-  const size = 448
+  const size = terrainSize
   const surface = gridBuilder(size, size, (u, w) => {
     let x = u * 244 - 84,
       z = w * 244 - 84,
@@ -220,6 +241,7 @@ export async function terrain(paintFrame) {
     }
   }
   const g = surface.finish()
+  terrainVertices = g.attributes.position.array
   const earthMat = new T.MeshLambertMaterial({ vertexColors: true, map: detail })
   const tracks = []
   for (let i = 0; i < g.attributes.position.count; i++) {
@@ -252,7 +274,7 @@ export async function terrain(paintFrame) {
   for (let i = 0; i < 2800; i++) {
     let z = rand(-60, 135),
       x = road(z) + rand(-2.4, 2.4),
-      y = height(x, z)
+      y = soil(x, z)
     if (y < 0 || bridge(x, z) || lotAt(x, z)) continue
     let r = rand(0.016, 0.088) * (abs(x - road(z)) < 1 ? 0.55 : 1)
     b.rock(x, y, z, r, r * 0.34, r * 0.6, pick([0xb78a60, 0xd4aa7b, 0xf6d99e, 0x9b785a]), rand(0, 6))

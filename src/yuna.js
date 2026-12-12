@@ -220,27 +220,28 @@ function blossomPin(g, x, y, z) {
   oval(g, 0x064c56, x, y, z - 0.004, 0.016, 0.016, 0.008)
 }
 function headModel(g, male = false) {
-  const f = grid(92, 60, (u, t) => {
+  const f = grid(112, 76, (u, t) => {
     const a = tau * u,
       b = pi * t,
       front = Math.max(0, -cos(a)),
-      jaw = sat((t - 0.57) * 2.45)
-    const nose = Math.exp(-((t - 0.619) ** 2) * 282) * front ** 72
+      jaw = sat((t - 0.56) * 2.38)
+    const nose = Math.exp(-((t - 0.61) ** 2) * 575) * front ** 72
     const bridge = Math.exp(-((t - 0.564) ** 2) * 130) * front ** 96
-    const mouth = Math.exp(-((t - 0.68) ** 2) * 260) * front ** 20
+    const mouth = Math.exp(-((t - 0.657) ** 2) * 840) * front ** 20
     const socket = Math.exp(-((t - 0.523) ** 2) * 380 - (Math.abs(a - pi) - 0.393) ** 2 * 16)
     const cheek = Math.exp(-((t - 0.59) ** 2) * 120)
-    const x = sin(a) * 0.135 * sin(b) * (1 - (male ? 0.36 : 0.47) * jaw + 0.022 * cheek)
+    const x = sin(a) * 0.136 * sin(b) * (1 - (male ? 0.54 : 0.64) * jaw + 0.038 * cheek)
     const y = cos(b) * 0.183 + (male ? 0.013 : 0.018) * jaw ** 2
     const z =
       cos(a) * 0.147 * sin(b) -
       0.021 * t -
-      (male ? 0.072 : 0.047) * jaw -
-      (male ? 0.027 : 0.022) * nose -
+      (male ? 0.069 : 0.058) * jaw -
+      (male ? 0.022 : 0.017) * nose -
       0.009 * bridge -
       0.008 * mouth -
       0.011 * cheek * front +
-      0.006 * socket
+      0.004 * socket -
+      0.007 * front ** 4 * Math.exp(-((t - 0.475) ** 2) * 255)
     return [x, y, z]
   })
   const uv = f.attributes.uv
@@ -248,13 +249,13 @@ function headModel(g, male = false) {
     let u = (uv.getX(j) - 0.5) * tau,
       t = uv.getY(j),
       y = cos(pi * t) * 0.183
-    let a = 0.5 + u / (male ? 1.66 : 1.88),
-      b = (male ? 0.35 : 0.361) + (-y - 0.012) / 0.2
-    b -= 0.027 * sin((b - 0.35) * 14) * Math.exp(-22 * (b - 0.35) ** 2)
-    uv.setXY(j, (0.012 + 0.976 * sat(a)) * 0.5, 1 - (0.015 + 0.97 * sat(b)) * (male ? 0.5 : 1))
+    let a = 0.5 + u / (male ? 1.79 : 1.87),
+      b = (male ? 0.343 : 0.365) + (-y - 0.017) / (male ? 0.19 : 0.18)
+    b -= 0.043 * sin((b - 0.35) * 14) * Math.exp(-32 * (b - 0.35) ** 2)
+    uv.setXY(j, (Number(male) + 0.012 + 0.976 * sat(a)) * 0.5, 1 - (0.015 + 0.97 * sat(b)))
   }
   let face = new T.MeshLambertMaterial({
-    map: male ? renMat.map : faces,
+    map: faces,
     side: T.DoubleSide,
     color: male ? 0xfff8f4 : 0xfff8f7,
   })
@@ -267,19 +268,40 @@ function headModel(g, male = false) {
         .replace(
           '#include <map_fragment>',
           `
- vec2 uv=vMapUv;
- float blink=1.-smoothstep(.01,.099,abs(mod(time+1.2,4.9)-.13));
- float eye=${male ? 0.823 : 0.634};
- float d=uv.y-eye;
- uv.y+=sign(d)*blink*${male ? 0.037 : 0.084}*(1.-smoothstep(.0,${male ? 0.053 : 0.111},abs(d)));
- diffuseColor*=texture2D(map,uv);
- float temple=abs(fract(uv.x*2.)-.5);
- diffuseColor.rgb*=1.-.17*smoothstep(.28,.49,temple)-.13*smoothstep(.75,.97,uv.y);`,
+ // Work in local portrait coordinates, origin at the top left.
+ vec2 uv=vec2(vMapUv.x*2.-${male ? '1.' : '0.'},1.-vMapUv.y);
+ vec2 offset=vec2(abs(uv.x-.5)-.228,uv.y-${male ? '.343' : '.367'});
+ float side=sign(uv.x-.5);
+ float eye=1.-smoothstep(.139,.204,abs(offset.x));
+ float blink=1.-smoothstep(.013,.105,abs(mod(time+1.24+.15*sin(time*1.7),4.51)-.14));
+ float lash=offset.y-.022+.024*pow(min(1.,abs(offset.x)*6.3),2.);
+ float lid=eye*(1.-smoothstep(.049,.104,abs(offset.y)));
+ vec2 sampleUV=vMapUv;
+ // Small shifts of gaze and a lowering upper lid. Keep brows and nose still.
+ float gaze=sin(time*.79+.32*sin(time*2.1))*.009;
+ sampleUV.x-=.5*gaze*lid*(1.-smoothstep(.065,.115,abs(offset.x)));
+ sampleUV.y+=blink*lid*(.119-.209*smoothstep(-.01,.01,lash));
+ vec3 albedo=texture2D(map,sampleUV).rgb;
+ float line=(1.-smoothstep(.003,.011,abs(lash)))*eye*blink;
+ albedo=mix(albedo,vec3(.067,.025,.034),line);
+ vec2 iris=(offset-vec2(gaze*side,0.))*vec2(side,1.);
+ float pupil=1.-smoothstep(.034,.058,length(iris));
+ float spark=1.-smoothstep(.006,.015,length(iris-vec2(.016,-.011)));
+ float glint=1.-smoothstep(.001,.008,length(iris+vec2(.02,-.012)));
+ albedo+=(1.-blink)*(vec3(.94,.94,1.)*(spark+.63*glint)+pupil*smoothstep(.0,.043,iris.y)*${male ? 'vec3(.88,.31,.036)' : 'vec3(.018,.54,.58)'});
+ float blush=exp(-dot(offset-vec2(.041,.159),offset-vec2(.041,.159))*66.);
+ albedo*=mix(vec3(1.),vec3(1.025,.84,.86),blush);
+ albedo*=1.-.14*smoothstep(.32,.49,abs(uv.x-.5))-.16*(1.-smoothstep(.08,.41,uv.y));
+ diffuseColor.rgb*=albedo;`,
         )
         .replace(
           '#include <opaque_fragment>',
           `
- outgoingLight=diffuseColor.rgb*(vec3(.46,.43,.45)+.58*reflectedLight.indirectDiffuse/max(vec3(.001),diffuseColor.rgb)+.41*reflectedLight.directDiffuse/max(vec3(.001),diffuseColor.rgb));
+ vec3 fill=reflectedLight.indirectDiffuse/max(vec3(.001),diffuseColor.rgb);
+ vec3 sun=reflectedLight.directDiffuse/max(vec3(.001),diffuseColor.rgb);
+ float rim=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+ outgoingLight=diffuseColor.rgb*(vec3(.49,.46,.49)+.65*fill+.32*sun);
+ outgoingLight+=rim*(.11*diffuseColor.rgb+vec3(.038,.019,.026));
  #include <opaque_fragment>`,
         )
   }
@@ -308,7 +330,7 @@ function headModel(g, male = false) {
     for (let j = 0; j < 21; j++) {
       const q = j / 20,
         x = 0.022 + i * q * 0.143 - 0.022 * q,
-        end = 0.014 - 0.103 * q ** 3 + 0.026 * sin(j * 2.75)
+        end = 0.035 - 0.098 * q ** 4 + 0.019 * sin(j * 2.75)
       const z = -0.185 + 0.098 * q * q
       lock(
         g,
@@ -435,8 +457,8 @@ function headModel(g, male = false) {
     }
   }
   // A few fine strands break the outline of the main locks.
-  for (let j = 0; j < 12; j++) {
-    const x = (j - 5.5) * 0.019
+  for (let j = 0; j < 7; j++) {
+    const x = (j - 3) * 0.027
     lock(
       g,
       j % 3 ? light : dark,
@@ -444,7 +466,7 @@ function headModel(g, male = false) {
         [0.014, 0.208, -0.041],
         [x * 0.68, 0.15, -0.167 + x * x * 3],
         [x, 0.068, -0.194 + x * x * 4],
-        [x + 0.027, -0.007 + 0.039 * sin(j * 4), -0.18 + x * x * 3],
+        [x + 0.027, 0.021 + 0.023 * sin(j * 4), -0.18 + x * x * 3],
       ],
       0.004,
       0.002,
@@ -518,7 +540,7 @@ function headModel(g, male = false) {
           [0.064, 0.18, -0.148],
           [-0.007 - 0.081 * q, 0.108, -0.191 + 0.02 * q],
           [-0.036 - 0.11 * q, 0.043 + 0.022 * q, -0.18 + 0.054 * q],
-          [-0.018 - 0.159 * q, -0.037 + 0.12 * q, -0.174 + 0.091 * q],
+          [-0.018 - 0.159 * q, -0.009 + 0.112 * q, -0.174 + 0.091 * q],
         ],
         0.02,
         0.011,
@@ -550,7 +572,7 @@ export function makeYuna(style = 0) {
     pony = group(head, 0, 0.138, 0.159)
   const male = style === 3
   headModel(head, male)
-  head.scale.setScalar(male ? 0.706 : 0.728)
+  head.scale.setScalar(male ? 0.747 : 0.764)
   if (male) {
     root.scale.set(1.035, 1.085, 1.04)
     chest.scale.x = 1.058
@@ -803,7 +825,6 @@ export function makeYuna(style = 0) {
     }
     const leg = group(body, 0.087 * i, 0, 0),
       knee = group(leg, 0, -0.441, 0)
-    legs.push([leg, knee, i])
     leg.rotation.z = i * (male ? 0.056 : 0.032)
     leg.rotation.y = -i * 0.075
     const legTone = male ? 0x182238 : 0x43324d
@@ -865,23 +886,25 @@ export function makeYuna(style = 0) {
       )
     jewel(knee, 0, -0.028, -0.061, 0.017)
     band(knee, gold, -0.361, 0.039, 0.046, 0.008)
-    loft(knee, shade, [
-      [-0.366, 0.034, 0.043],
-      [-0.391, 0.043, 0.066, 0, -0.014],
-      [-0.415, 0.049, 0.108, 0, -0.051],
-      [-0.431, 0.053, 0.123, 0, -0.066],
-      [-0.454, 0.052, 0.122, 0, -0.066],
+    const ankle = group(knee, 0, -0.41, 0)
+    legs.push([leg, knee, i, ankle])
+    loft(ankle, shade, [
+      [0.044, 0.034, 0.043],
+      [0.019, 0.043, 0.066, 0, -0.014],
+      [-0.005, 0.049, 0.108, 0, -0.051],
+      [-0.021, 0.053, 0.123, 0, -0.066],
+      [-0.044, 0.052, 0.122, 0, -0.066],
     ])
-    loft(knee, accent, [
-      [-0.44, 0.055, 0.124, 0, -0.066],
-      [-0.462, 0.051, 0.122, 0, -0.066],
-      [-0.466, 0.047, 0.115, 0, -0.066],
+    loft(ankle, accent, [
+      [-0.03, 0.055, 0.124, 0, -0.066],
+      [-0.052, 0.051, 0.122, 0, -0.066],
+      [-0.056, 0.047, 0.115, 0, -0.066],
     ])
-    loft(knee, ink, [
-      [-0.444, 0.044, 0.053],
-      [-0.483, 0.034, 0.037],
+    loft(ankle, ink, [
+      [-0.034, 0.044, 0.053],
+      [-0.073, 0.034, 0.037],
     ])
-    oval(knee, gold, 0, -0.427, -0.155, 0.037, 0.014, 0.038)
+    oval(ankle, gold, 0, -0.017, -0.155, 0.037, 0.014, 0.038)
     const arm = group(chest, (male ? 0.187 : 0.169) * i, 0.38, 0),
       elbow = group(arm, 0, -0.264, 0)
 
@@ -1202,35 +1225,72 @@ export function makeYuna(style = 0) {
   const gestures = gestureRig(body, chest, head, arms)
   let wingSpread = 0,
     cycle = 0,
-    run = 0
+    run = 0,
+    air = 0,
+    bank = 0
   return {
     root,
     emote: gestures.play,
-    update(t, dt, speed, jump, glide, swim = false, submerged = 0, climbing = false) {
-      run = lerp(run, sat(speed / 5), 1 - Math.exp(-dt * 13))
-      cycle += dt * (5.45 + speed * 0.86)
-      wingSpread = lerp(wingSpread, Number(glide), 1 - Math.exp(-dt * 18))
-      let stride = sin(cycle) * run
-      body.rotation.y = 0.131 * (1 - run) * Number(!jump) - 0.12 * stride
-      chest.rotation.z = 0.022 * sin(t * 0.93) * (1 - run) + 0.04 * stride
-      head.rotation.z = 0.029 * cos(t * 1.2) - 0.031 * stride
-      body.position.y = 0.924 + 0.006 * sin(2 * t) + (jump ? 0 : 0.037 * run * abs(cos(cycle)))
-      chest.rotation.x = -0.23 * run - (glide ? 0.24 : 0)
-      chest.rotation.y = stride * 0.26 - 0.041 * (1 - run)
-      head.rotation.y = -0.083 * (1 - run) - stride * 0.12 + 0.1 * sin(t * 1.17) * (1 - run)
-      head.rotation.x = 0.145 * run + 0.13 * wingSpread + 0.027 * sin(t * 1.8)
-      pony.rotation.z = 0.12 * sin(t * 2.66) + 0.12 * stride + 0.14
-      pony.rotation.x = -0.57 * run + 0.11 * sin(t * 2.8) - 0.21 - 0.25 * Number(glide)
+    update(t, dt, speed, jump, glide, swim = false, submerged = 0, climbing = false, turn = 0) {
+      const ease = 1 - Math.exp(-dt * 14)
+      run = lerp(run, sat(speed / 5), ease)
+      air = lerp(air, Number(jump), ease)
+      bank = lerp(bank, turn, 1 - Math.exp(-dt * 8))
+      const dash = sat((speed - 4) / 5)
+      const pace = 5.8 + 4.6 * run + 3.3 * dash
+      cycle = (cycle + dt * pace) % tau
+      wingSpread = lerp(wingSpread, Number(glide), 1 - Math.exp(-dt * 15))
+      const stride = -sin(cycle) * run * (1 - air)
+      const sway = cos(cycle) * run * (1 - air)
+      body.rotation.y = 0.102 * (1 - run) * (1 - air) - 0.105 * stride
+      body.rotation.z = -0.019 * sway - bank * (0.11 + 0.19 * wingSpread)
+      body.position.x = 0.027 * sway
+      chest.rotation.z = 0.02 * sin(t * 0.93) * (1 - run) + 0.04 * stride
+      head.rotation.z = 0.021 * cos(t * 1.2) - 0.03 * stride + 0.057 * bank
+      body.position.y =
+        0.924 +
+        0.005 * sin(2 * t) * (1 - run) +
+        (1 - air) * run * (-0.046 + (0.048 + dash * 0.038) * sin(cycle) ** 2)
+      chest.rotation.x = -0.17 * run - 0.1 * dash - 0.24 * wingSpread
+      chest.rotation.y = stride * 0.24 - 0.041 * (1 - run) + 0.083 * bank
+      head.rotation.y =
+        -0.073 * (1 - run) - stride * 0.12 + 0.1 * sin(t * 1.17) * (1 - run) + 0.27 * bank
+      head.rotation.x = 0.138 * run + 0.13 * wingSpread + 0.027 * sin(t * 1.8)
+      pony.rotation.z = 0.105 * sin(t * 2.66) + 0.16 * run * sin(cycle - 0.59) + 0.09 - 0.23 * bank
+      pony.rotation.x =
+        -0.57 * run +
+        0.11 * sin(t * 2.8) -
+        0.21 -
+        0.25 * wingSpread +
+        0.07 * run * sin(2 * cycle - 0.86)
       skirt.rotation.x = -0.17 * run
-      skirt.scale.z = 1 + 0.57 * run + 0.36 * Number(jump)
-      skirt.rotation.z = 0.024 * sin(t * 2.6) + 0.036 * stride
-      for (let [a, b, i] of legs) {
-        a.rotation.x = jump
-          ? i > 0
-            ? 0.54 - 0.22 * wingSpread
-            : -0.27
-          : i * stride * 0.84 + 0.17 * run + (1 - run) * (0.045 + i * 0.059)
-        b.rotation.x = jump ? -0.63 : -0.08 - run * (0.36 + 0.72 * sat(-i * cos(cycle)))
+      skirt.scale.z = 1 + 0.57 * run + 0.36 * air
+      skirt.rotation.z = 0.024 * sin(t * 2.6) + 0.036 * stride - 0.084 * bank
+      for (const [leg, knee, i, ankle] of legs) {
+        // Solve the hip and knee toward a planted ankle, then lift the heel
+        // on the return stroke. Each leg is half a cycle out of phase.
+        const phase = ((cycle + (i > 0 ? pi : 0)) % tau) - pi
+        const contact = Math.min(1.39, (0.39 * pace) / Math.max(0.01, speed))
+        const swing = sat((abs(phase) - contact) / (pi - contact))
+        const lift = swing * swing * (3 - 2 * swing)
+        const forward =
+          -Math.sign(phase) * Math.min(abs(phase), contact) * Math.min(0.6, speed / pace) * (1 - lift) -
+          0.21 * run * lift
+        const down = body.position.y - 0.073 - (0.12 + 0.18 * run + 0.079 * dash) * lift * sat(speed)
+        const bend = Math.acos(
+          Math.max(
+            -1,
+            Math.min(0.998, (forward ** 2 + down ** 2 - 0.441 ** 2 - 0.41 ** 2) / (2 * 0.441 * 0.41)),
+          ),
+        )
+        const hip = Math.atan2(forward, down) + Math.atan2(0.41 * sin(bend), 0.441 + 0.41 * cos(bend))
+        leg.rotation.x = lerp(
+          hip + (1 - run) * i * 0.044,
+          i > 0 ? 0.54 - 0.22 * wingSpread : -0.27,
+          air,
+        )
+        knee.rotation.x = lerp(-bend, -0.63, air)
+        ankle.rotation.x = lerp(bend - hip - 0.63 * lift * run, -0.23, air)
       }
       for (let [a, b, i] of arms) {
         a.rotation.z = lerp(
@@ -1238,11 +1298,19 @@ export function makeYuna(style = 0) {
           i * (glide ? 1.27 : jump ? 0.78 : 0.164 + 0.034 * sin(t * 1.67 + i) + 0.074 * run),
           1 - Math.exp(-dt * 14),
         )
-        a.rotation.x = jump ? -0.32 : -i * stride * 0.68 - 0.18 * run + (1 - run) * (-0.065 + 0.076 * i)
-        b.rotation.x = 0.185 + 0.72 * run
+        a.rotation.x = lerp(
+          -i * stride * (0.65 + 0.22 * dash) - 0.22 * run + (1 - run) * (-0.065 + 0.076 * i),
+          -0.32,
+          air,
+        )
+        b.rotation.x = 0.185 + (0.78 + 0.19 * dash - 0.13 * i * stride) * run * (1 - air)
       }
       tails.forEach((s, j) => {
-        s.rotation.x = (male ? -0.06 : -0.29) - 0.62 * run + 0.19 * sin(t * 3 + j)
+        s.rotation.x =
+          (male ? -0.06 : -0.29) -
+          0.62 * run +
+          0.19 * sin(t * 3 + j) +
+          0.088 * run * cos(cycle * 2 - j * 0.71)
         s.rotation.z = 0.12 * sin(t * 2.6 + j * 0.52) + (male ? 0.06 : 0.18)
       })
       const stroke = sin(t * 3.55)
@@ -1282,14 +1350,17 @@ export function makeYuna(style = 0) {
           knee.rotation.x = -0.92 + i * 0.52 * step
         }
       }
-      gestures.step(dt, speed > 0.38 || jump || swim || glide)
+      gestures.step(dt, speed > 0.38 || jump || swim || glide, swim && submerged < 0.1 && speed < 0.38)
       if (glide) head.rotation.x += 0.19
       mount.visible = wingSpread > 0.035
       mount.scale.setScalar(wingSpread)
       for (let [w, i] of wings) {
         w.visible = wingSpread > 0.035
-        w.scale.set(wingSpread, Math.sqrt(wingSpread), 1)
-        w.rotation.z = i * (0.075 + 0.108 * sin(t * 3))
+        w.scale.set(wingSpread, Math.sqrt(wingSpread), Math.sqrt(wingSpread))
+        w.rotation.z =
+          i * (0.09 + 0.093 * sin(t * 2.63) + 0.038 * sin(t * 4.81) + 0.33 * (1 - wingSpread)) -
+          0.14 * bank
+        w.rotation.y = -i * (0.075 + 0.045 * cos(t * 2.63) + 0.44 * (1 - wingSpread))
       }
     },
   }

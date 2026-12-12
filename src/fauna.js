@@ -71,24 +71,27 @@ function animal(i) {
     bunny = i === 1 || i === 4
   return {
     root,
-    animate(t, speed, look) {
+    animate(t, speed, joy) {
       const stride = t * (bunny ? 7.6 : 8.1)
       const hop = Math.max(0, sin(stride))
       const curious = 1 - speed
-      head.rotation.y = 0.18 * sin(t * 1.83) + look
-      head.rotation.z = 0.092 * curious * sin(t * 1.63)
+      head.rotation.y = 0.18 * sin(t * 1.83) + joy * 0.2 * sin(t * 7)
+      head.rotation.z = joy * 0.24 + 0.092 * curious * sin(t * 1.63)
       head.rotation.x =
         0.064 * sin(t * 2.35) + 0.22 * curious * Math.max(0, sin(t * 0.93)) - 0.11 * curious
+      head.rotation.x += joy * (i === 2 || i === 3 ? 0.34 * (1 - cos(t * 6)) : -0.22)
       eyes.scale.y = 1 - 0.975 * Math.max(0, cos(1.7 * t + 0.53 * sin(t))) ** 156
       for (const [j, ear] of ears.entries()) {
         ear.rotation.x =
           -0.06 + 0.18 * speed * sin(stride + 0.8 * j) + 0.29 * Math.max(0, cos(t * 2.06 + 4 * j)) ** 17
         ear.rotation.y = (2 * j - 1) * (0.23 + 0.25 * sin(t * 2.8 + j))
       }
-      tail.rotation.y = 0.53 * sin(t * (fox ? 3.65 : 2.6))
+      tail.rotation.y = joy * 0.76 * sin(17 * t) + 0.53 * sin(t * (fox ? 3.65 : 2.6))
       tail.rotation.x = 0.14 * cos(t * 3.91) + (fox ? 0.19 : 0)
       body.position.y =
-        0.006 * sin(t * 3.8) + speed * (bunny ? 0.21 * hop : 0.031 * Math.abs(sin(stride)))
+        joy * (bunny ? 0.28 : 0.055) * Math.max(0, sin(9 * t)) +
+        0.006 * sin(t * 3.8) +
+        speed * (bunny ? 0.21 * hop : 0.031 * Math.abs(sin(stride)))
       body.rotation.x = bunny ? -0.18 * speed * hop * cos(stride) : 0.023 * speed * sin(stride)
       for (const [j, leg] of legs.entries()) {
         const dir = (j % 2 ? 1 : -1) * (bunny || j < 2 ? 1 : -1)
@@ -424,7 +427,7 @@ export function critters() {
     [4, 5, 19],
   ])
     residents.push([animal(i), x, z, i])
-  return (p, t) => {
+  return (p, t, encounter) => {
     swarm(p, t)
     for (let [{ root, animate }, x, z, i] of residents) {
       root.visible = hypot(x - p.x, z - p.z) < 48
@@ -456,7 +459,8 @@ export function critters() {
           height(u - 0.26 * sin(dir), w - 0.26 * cos(dir))) /
         0.52
       root.rotation.x = -Math.atan(slope) * 0.81
-      animate(t + x, Math.max(move, Math.min(1, avoid * 0.89)), 0)
+      const joy = encounter.visit(root, i, i === 2 || i === 3 ? 1.92 : i === 7 ? 0.43 : 1.05)
+      animate(t + x, Math.max(move, Math.min(1, avoid * 0.89)), joy)
     }
   }
 }

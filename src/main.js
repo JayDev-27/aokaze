@@ -9,6 +9,7 @@ import { dragonCourt } from './dragonCourt.js'
 import { nearFall, ascendFall, cascades } from './currents.js'
 import { immersion } from './immersion.js'
 import { sunflowers } from './sunflowers.js'
+import { encounters } from './encounters.js'
 import { waterfowl } from './waterfowl.js'
 import { navigation, chart } from './atlas.js'
 import { emotes } from './emotes.js'
@@ -19,7 +20,7 @@ import { edge, zones, locate, step, region } from './range.js'
 import {
   waterline,
   frozen,
-  onDeck,
+  bridgeMove,
   underpass,
   bridgeClearance,
   bridgeCamera,
@@ -158,6 +159,10 @@ const quest = makeQuest(),
 const indoors = treasures(halls)
 const roadside = sunflowers()
 const waterbirds = waterfowl()
+const encounter = encounters($('#animal'), () => {
+  clearInput()
+  speed = 0
+})
 const mountainUpdate = await highlands(paintFrame)
 for (let i = 0; i <= zones.length; i++) {
   const button = document.createElement('button')
@@ -614,7 +619,9 @@ addEventListener('keydown', (e) => {
   if (k === 'KeyP') togglePhoto()
   if (k === 'KeyB') audio()
   if (k === 'KeyE' && !$('#chest').hidden) $('#chest').click()
-  else if (k === 'KeyE') ($('#inspect').hidden ? $('#talk') : $('#inspect')).click()
+  else if (k === 'KeyE' && !$('#inspect').hidden) $('#inspect').click()
+  else if (k === 'KeyE' && !$('#talk').hidden) $('#talk').click()
+  else if (k === 'KeyE' && !$('#animal').hidden) $('#animal').click()
   if (k === 'KeyR' && !$('#storey').hidden && !$('#ascend').hidden) $('#ascend').click()
   if (k === 'KeyF' && !$('#storey').hidden && !$('#descend').hidden) $('#descend').click()
   if (k === 'Space') {
@@ -857,7 +864,6 @@ function movement(dt) {
       z = b + (R * dz) / d
     }
   }
-  if (onDeck(p.x, p.z, p.y) && p.y < deck(z) + 0.83 && abs(p.x) < 2.15) x = clamp(x, -1.96, 1.96)
   for (let [a, y, b, r] of isles)
     if ((x - a) ** 2 + (z - b) ** 2 < r * r && p.y < y - 0.7) {
       x = p.x
@@ -865,10 +871,7 @@ function movement(dt) {
     }
   ;[x, z] = hallCollision(x, z, p)
   const stature = yuna === party[1] ? 1.96 : 1.8
-  if (underpass(x, z, p.y) && !underpass(p.x, p.z, p.y) && p.y > bridgeClearance(x, z, p.y, stature)) {
-    x = p.x
-    z = p.z
-  }
+  ;[x, z] = bridgeMove(p, x, z, stature, snow.value)
   if (underwater()) {
     const fits = (X, Z) => {
       const [low, high] = diveLimits(X, Z, p.y)
@@ -991,6 +994,7 @@ function cameraFollow(dt) {
     const mix = smooth(0, 0.95, waterline - p.y)
     const y = lerp(eye, camY + 1.03, mix)
     let reach = lerp(zoom, Math.min(zoom, 4.65), mix)
+    reach = bridgeCamera(p, y, dx, dy + 0.18 * mix, dz, reach)
     for (let l = 0.13; l < reach; l += 0.11) {
       const bed = height(p.x + dx * l, p.z + dz * l)
       if (bed + 0.36 > Math.min(-0.23, y + (dy + 0.18) * l)) {
@@ -1106,9 +1110,13 @@ function draw(ms) {
   elapsed += dt
   clock.value = elapsed
   patrolUpdate(elapsed)
+  const prevX = p.x,
+    prevZ = p.z,
+    prevYaw = yuna.root.rotation.y
   if (!modal && !tour) movement(dt)
   if (tour) guardianView(elapsed)
   else cameraFollow(dt)
+  quest.clearView(camera.position)
   const foot = floor(p.x, p.z)
   heroY = onGround ? lerp(heroY, p.y, sat(dt * 32)) : p.y
   const submerged = underwater()
@@ -1118,12 +1126,13 @@ function draw(ms) {
   yuna.update(
     elapsed,
     dt,
-    speed,
+    onGround && dt ? Math.min(speed, hypot(p.x - prevX, p.z - prevZ) / dt) : speed,
     !onGround || swimming,
     glide,
     swimming,
     swimming ? smooth(0, 1.25, waterline - p.y) : 0,
     !!climb,
+    dt && speed > 0.7 ? clamp(diff(yuna.root.rotation.y - prevYaw) / (dt * 7), -1, 1) : 0,
   )
   const body = yuna.root.children[0]
   body.position.y += heroY - p.y + (swimming ? 0.075 * sin(elapsed * 4) : 0)
@@ -1148,9 +1157,14 @@ function draw(ms) {
   tracks(p, yuna.root.rotation.y, elapsed, speed > 0.35 && onGround && !inside && !swimming, snow.value)
   air(elapsed, p, inside, festival)
   plants(p.x, p.z)
-  waterbirds(p, elapsed)
+  encounter.begin(
+    yuna,
+    elapsed,
+    !inside && !photo && !tour && !flight && !modal && !submerged && (onGround || swimming),
+  )
+  waterbirds(p, elapsed, encounter)
   roadside(p)
-  if (!submerged) mountainUpdate(p, elapsed)
+  if (!submerged) mountainUpdate(p, elapsed, encounter)
   const id = region(p.x, p.z)
   if (id !== previousRegion) {
     if (id >= 0) say(zones[id][0] + '  ·  ' + zones[id][3], 2300)
@@ -1158,6 +1172,7 @@ function draw(ms) {
   }
   guideUpdate(p, elapsed, dt)
   updateGrove(p, elapsed)
+  encounter.show($('#talk').hidden && $('#inspect').hidden && $('#chest').hidden && gestures.hidden)
   if (frame % 4 === 0 || dirty) {
     $('#dragons').disabled = !!flight
     $('#flightHint').hidden = !quest.won || !glide

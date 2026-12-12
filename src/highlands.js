@@ -274,7 +274,7 @@ export async function highlands(paintFrame) {
     }
     for (let k = 0; k < 365; k++) {
       const [x, y, z] = place()
-      if (path(x, z) || caldera(x, z) < 46) continue
+      if (y < 0.4 || path(x, z) || caldera(x, z) < 46) continue
       const pillar = k < 15 && (i === 6 || i === 7)
       const w = pillar ? 2.3 + rand() * 4 : 0.2 + rand() ** 4 * 2.8
       const h = pillar ? w * (2.2 + rand() * 2) : w * (0.44 + rand() * 1.35)
@@ -297,7 +297,7 @@ export async function highlands(paintFrame) {
     }
     for (let k = 0; k < [124, 0, 265, 340, 16, 86, 70, 0][i]; k++) {
       let [x, y, z] = place()
-      if (path(x, z)) continue
+      if (y < 0.54 || path(x, z)) continue
       const h = (i === 6 ? 1.7 : 5) + rand() * (i === 6 ? 2.2 : 8)
       shade(x + h * 0.15, z - h * 0.12, h * 0.58)
       shade(x, z, h * 0.17)
@@ -352,6 +352,7 @@ export async function highlands(paintFrame) {
             Z = z + rand() * 4 - 2,
             h = (0.22 + rand() * 0.4) * (kind === 3 ? 1.21 : 0.89),
             Y = ground(X, Z)
+          if (Y < 0.18) continue
           for (let a = 0; a < 2; a++) card(X, Y - 0.07, Z, h * 0.39, h, j + a * 1.57, 0xffffff, kind)
         }
       }
@@ -359,7 +360,7 @@ export async function highlands(paintFrame) {
     const flowers = finishCards(blooms)
     for (let k = 0; k < 430; k++) {
       const [x, y, z] = place()
-      if (caldera(x, z) < 48 || hypot(x - cx, z - cz) < 2) continue
+      if (y < 0.18 || caldera(x, z) < 48 || hypot(x - cx, z - cz) < 2) continue
       const h = 0.24 + rand() * (i === 1 ? 0.41 : 1.04)
       const tone = [0x38757b, 0xaab545, 0x52a122, 0x4ac359, 0xbddc39, 0xd1a32c, 0x78b18a, 0x994846][i]
       for (let j = 0; j < 9; j++)
@@ -435,7 +436,7 @@ export async function highlands(paintFrame) {
   scene.add(glints)
   const pasture = grassPatch(),
     fauna = critters()
-  return (p, t) => {
+  return (p, t, encounter) => {
     for (const [x, z, rocks, trees, herbs, leaves, flowers] of parts) {
       const d = hypot(p.x - x, p.z - z)
       rocks.visible = d < 188
@@ -445,6 +446,6 @@ export async function highlands(paintFrame) {
       herbs.visible = d < 118
     }
     pasture(p)
-    fauna(p, t)
+    fauna(p, t, encounter)
   }
 }

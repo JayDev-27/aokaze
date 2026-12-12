@@ -1,5 +1,5 @@
 import { T, scene, clock, grid, Batch, col, sin, cos, pi, tau, noise } from './core.js'
-import { height, lotAt, pathDist } from './land.js'
+import { soil, lotAt, pathDist } from './land.js'
 import { snow, bloom } from './climate.js'
 
 // Cuplike petals, folded leaves and a double Fibonacci spiral of seeds.
@@ -88,7 +88,7 @@ export function sunflowers() {
         d = r * Math.sqrt(i / 52)
       const x = cx + d * sin(a),
         z = cz + d * cos(a),
-        y = height(x, z)
+        y = soil(x, z)
       if (y < 0.32 || lotAt(x, z, 1) || pathDist(x, z) < 2.04) continue
       o.position.set(x, y, z)
       o.rotation.set(-0.24, 0.49 * noise(i, cz) + (cz > 160 ? pi : 0), 0.19 * sin(i * 24), 'YXZ')

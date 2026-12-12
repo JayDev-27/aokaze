@@ -8,8 +8,8 @@ export function gestureRig(body, chest, head, arms) {
       action = id
       time = 0
     },
-    step(dt, moving) {
-      if (moving) action = -1
+    step(dt, moving, swimming = false) {
+      if (moving && !(swimming && action === 0)) action = -1
       time += dt
       const t = time,
         a = action,

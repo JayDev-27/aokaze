@@ -1,5 +1,5 @@
 import { T, scene, geometry, clock, col, noise, sin, cos, tau, fb } from './core.js'
-import { height, trail, bridge, lotAt, grassColor } from './land.js'
+import { height, soil, trail, bridge, lotAt, grassColor } from './land.js'
 import { zones, region, caldera } from './range.js'
 import { snow } from './climate.js'
 // A moving set of tiles keeps bent, ridged blades close to the camera.
@@ -40,7 +40,8 @@ export function grassPatch() {
     vec2 root=instanceMatrix[3].xz;
     float d=distance(root,cameraPosition.xz);
     float breeze=sin(time*2.+dot(root,vec2(.62,.48)))+.39*sin(time*4.+root.y*3.);
-    transformed.y*=1.-smoothstep(11.,18.,d);
+    transformed.y-=smoothstep(11.,18.,d)*1.15;
+    transformed.y-=.18*(1.-uv.y)*(1.-uv.y);
     transformed.x+=breeze*.116*uv.y*uv.y;
     detail=uv;
     #include <project_vertex>`,
@@ -71,7 +72,7 @@ export function grassPatch() {
     for (let k = 0; k < limit; k++) {
       const x = (i + rand()) * size,
         z = (j + rand()) * size,
-        y = height(x, z)
+        y = soil(x, z)
       if (y < 0.16) continue
       const id = region(x, z)
       if (id < 0 && (lotAt(x, z, 0.25) || bridge(x, z) || trail(x, z) < 0.46)) continue
@@ -82,10 +83,17 @@ export function grassPatch() {
         id < 0
           ? grassColor(x, z)
           : col(zones[id][1]).lerp(col(zones[id][2]), 0.54 + noise(x * 0.3, z * 0.3) * 0.42)
+      // Keep the base of each tuft below its downhill edge.
+      const dx = (soil(x + 0.17, z) - soil(x - 0.17, z)) / 0.34,
+        dz = (soil(x, z + 0.17) - soil(x, z - 0.17)) / 0.34
+      if (Math.hypot(dx, dz) > 1.35) continue
       obj.position.set(x, y - 0.008, z)
       obj.rotation.y = rand() * tau
       obj.scale.set(1, h * (0.54 + rand() * 0.73 + 0.33 * fb(x * 0.6, z * 0.6)), 1)
       obj.updateMatrix()
+      const m = obj.matrix.elements
+      m[1] = m[0] * dx + m[2] * dz
+      m[9] = m[8] * dx + m[10] * dz
       tile.setMatrixAt(count, obj.matrix)
       tile.setColorAt(count++, color.multiplyScalar(0.62 + rand() * 0.45))
     }

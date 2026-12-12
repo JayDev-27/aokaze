@@ -27,6 +27,7 @@ Explore the lake and shrine town as Yuna or Ren. The east road goes up through C
 | Glide | Jump again in midair | Jump again in midair |
 | Ascend after unlocking free flight | Hold Space while flying | Hold jump |
 | Descend after unlocking free flight | Hold Shift while flying | Hold wind button |
+| Greet an animal | E when close | Tap Wave or Bow |
 | Talk to a nearby guide | E | Tap the talk prompt |
 | Map | M | Tap the minimap or choose Pause → Adventure → World map |
 | Emotes | H for the menu or 1–6 | Tap the smile button |
@@ -75,7 +76,9 @@ Open the map with **M** or tap the minimap. Select a fast travel destination by 
 | West | Desert | Fennecs, flowering cacti and succulents |
 | Northwest | Volcano | Fire salamanders and rust-colored rosettes |
 
-The animals are non-hostile scenery. Lava flows are visual and safe to cross. Weather controls still affect the whole world. Look below the Sky Palace for the twin falls. Seven more falls descend from the smaller islands.
+Stop near a rabbit, fox, deer, salamander or waterbird and press **E** or tap the greeting. Your character turns to wave or bow. Watch for the animal’s reply and a little heart. Try the rabbit just downhill from the starting point.
+
+Lava flows are visual and safe to cross. Weather controls still affect the whole world. Look below the Sky Palace for the twin falls. Seven more falls descend from the smaller islands.
 
 ## The Sunken Garden
 

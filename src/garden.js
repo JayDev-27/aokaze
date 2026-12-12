@@ -24,7 +24,7 @@ import {
   solids,
   mapTrees,
 } from './core.js'
-import { lotAt, height, trail, grassColor, road, pathDist, bridge } from './land.js'
+import { lotAt, soil, trail, grassColor, road, pathDist, bridge } from './land.js'
 
 function wind(mat, leaves) {
   mat.onBeforeCompile = (s) => {
@@ -65,14 +65,14 @@ export function leafTexture() {
   })
 }
 let leaves = { p: [], c: [], n: [], uv: [], idx: [] }
-function canopy(x, y, z, r, pink, tone) {
+function canopy(x, y, z, r, pink, tone, shrub = false) {
   const l = leaves
   for (let i = 0; i < 9; i++) {
     let a = (tau * i) / 9,
       d = i === 0 ? 0 : r * 0.49
     let X = x + d * sin(a),
       Z = z + d * cos(a),
-      Y = y + rand(-0.16, 0.16) * r
+      Y = (shrub ? soil(X, Z) + 0.18 * r : y) + rand(-0.16, 0.16) * r
     let k = rand(0.59, 0.92) * r,
       h = rand(0.36, 0.59) * r,
       rot = i === 0 ? rand(0, tau) : a
@@ -113,7 +113,7 @@ export function tree(x, y, z, h, pink = false, collide = true) {
       y + h * 0.15,
       z,
       x + h * 0.13 * sin(a),
-      y - 0.13,
+      collide ? soil(x + h * 0.13 * sin(a), z + h * 0.13 * cos(a)) - 0.12 : y - 0.13,
       z + h * 0.13 * cos(a),
       h * 0.04,
       trunk,
@@ -150,14 +150,21 @@ export function tree(x, y, z, h, pink = false, collide = true) {
     }
   }
 }
+function dryRoots(x, z, h) {
+  for (let k = 0; k < 8; k++) {
+    const a = (k * pi) / 4
+    if (soil(x + sin(a) * h * 0.135, z + cos(a) * h * 0.135) < 0.15) return false
+  }
+  return soil(x, z) > 0.36
+}
 export function forest() {
   for (let [x, z, h, p] of [
     [-11.5, 40, 10, 1],
     [7.8, 37, 8.4, 1],
     [11, 27, 6.8, 0],
     [-8, 25, 5, 0],
-    [-4.9, 17, 5, 1],
-    [6, 13, 7, 0],
+    [-5.4, 20, 5, 1],
+    [6.7, 16, 7, 0],
     [4, -8, 7.6, 1],
     [-9, -11, 10, 1],
     [-15, 51, 11, 1],
@@ -167,11 +174,11 @@ export function forest() {
     [36, 29, 12, 1],
     [22, 43, 9, 0],
   ])
-    tree(x, height(x, z), z, h, p)
+    if (dryRoots(x, z, h)) tree(x, soil(x, z), z, h, p)
   for (let i = 0; i < 430; i++) {
     let x = i < 260 ? rand(-68, 68) : i % 2 ? rand(58, 141) : rand(-47, 47),
       z = i < 260 ? rand(-69, 69) : i % 2 ? rand(-55, 44) : rand(63, 142),
-      y = height(x, z)
+      y = soil(x, z)
     if (
       y < 0.45 ||
       lotAt(x, z, 2.7) ||
@@ -180,17 +187,25 @@ export function forest() {
       solids.some(([a, b, r]) => hypot(x - a, z - b) < r + 3)
     )
       continue
-    tree(x, y, z, rand(4, 10), rand() < 0.23)
+    const h = rand(4, 10)
+    if (dryRoots(x, z, h)) tree(x, y, z, h, rand() < 0.23)
   }
   for (let i = 0; i < 700; i++) {
     let x = rand(-66, 132),
       z = rand(-67, 136),
-      y = height(x, z)
+      y = soil(x, z)
     if (lotAt(x, z, 1.8) || y < -0.6 || pathDist(x, z) < 2.35 || bridge(x, z)) continue
     let r = rand(0.27, 1.45)
     if (rand() < 0.65)
-      for (let j = 0; j < 3; j++)
-        canopy(x + rand(-r, r), y + r * 0.29, z + rand(-r, r), r * 0.78, false, rand(0.36, 1))
+      for (let j = 0; j < 3; j++) {
+        const u = x + rand(-r, r),
+          w = z + rand(-r, r),
+          base = soil(u, w)
+        if (base < 0.26 || pathDist(u, w) < 2.1 + r || lotAt(u, w, r) || !dryRoots(u, w, 5 * r))
+          continue
+        canopy(u, base, w, r * 0.78, false, rand(0.36, 1), true)
+        wood.rod(u, base - 0.19, w, u, base + r * 0.25, w, 0.045 * r, 0x543836, 0.65, 5)
+      }
     else {
       wood.rock(
         x,
@@ -311,7 +326,7 @@ export function fields() {
       for (let j = 0; j < (X > 60 || Z > 60 ? 340 : 745); j++) {
         let x = X + rand(0, 12),
           z = Z + rand(0, 12),
-          y = height(x, z)
+          y = soil(x, z)
         if (y < 0.12 || lotAt(x, z, 0.2) || bridge(x, z)) continue
         let t = trail(x, z)
         if (t < 0.16) continue
@@ -324,16 +339,18 @@ export function fields() {
             dz = sin(r) * 0.039,
             H = h * rand(0.56, 1.24),
             xx = x + rand(-0.13, 0.13),
-            zz = z + rand(-0.13, 0.13)
+            zz = z + rand(-0.13, 0.13),
+            base = soil(xx, zz)
+          if (base < 0.1 || bridge(xx, zz)) continue
           p.push(
             xx - dx,
-            y - 0.08,
+            soil(xx - dx, zz - dz) - 0.045,
             zz - dz,
             xx + dx,
-            y - 0.08,
+            soil(xx + dx, zz + dz) - 0.045,
             zz + dz,
             xx + H * rand(-0.4, 0.7),
-            y + H,
+            base + H,
             zz + H * rand(-0.5, 0.5),
           )
           idx.push(b, b + 1, b + 2)

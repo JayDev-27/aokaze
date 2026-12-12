@@ -340,10 +340,10 @@ export async function town(paintFrame) {
       a = Math.atan2(deck(z + 0.25) - deck(z - 0.25), 0.5)
     b.box(0, h - 0.1, z, 4.8, 0.2, 0.498, pick([0x995a40, 0xb76d4b, 0xa36246]), 0, -a)
     for (let k of [-1, 1]) {
-      for (let j of [0.39, 0.87, -0.34])
+      for (let j of [0.39, 0.87, -0.23])
         b.box(k * 2.19, h + j, z, 0.19, 0.16, 0.56, j < 0 ? wood : red, 0, -a)
       if (i % 4 === 0) {
-        b.box(k * 2.19, h - 1, z, 0.24, 4.08, 0.24, red)
+        b.box(k * 2.19, h + 0.36, z, 0.24, 1.36, 0.24, red)
         b.rock(k * 2.19, h + 1.12, z, 0.18, 0.23, 0.18, gold)
       }
     }

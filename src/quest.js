@@ -19,6 +19,7 @@ import {
   solids,
   rand,
   sat,
+  smooth,
   lerp,
 } from './core.js'
 import { ground, bridge, trail, isles, grove } from './land.js'
@@ -96,10 +97,18 @@ export function makeQuest() {
         rand(-0.8, 0.8),
         0.63 * sin(n * 2.4),
       )
-    if (i === 5) g.scale.setScalar(1.55)
-    return { x, z, y, g, frame, ring, sparks }
+    return { x, z, y, g, frame, ring, sparks, size: i === 5 ? 1.55 : 1 }
   })
-  let result = { count: 0, won: false, items, update, finish, reset }
+  let result = { count: 0, won: false, items, update, finish, reset, clearView }
+  // A sigil between the camera and the traveller can fill the whole screen.
+  // Shrink only its artwork. Visibility also tracks collection on the map.
+  function clearView(eye) {
+    for (const { g, size } of items)
+      if (g.visible) {
+        const distance = g.position.distanceTo(eye)
+        g.scale.setScalar(size * smooth(0.91, 2.72, distance))
+      }
+  }
   function refresh() {
     result.count = progress.filter((x) => x < 5).length
     result.won = progress.includes(5)
