@@ -1,4 +1,4 @@
-import { T, scene, group, mesh, Batch, clock, v, cos, sin, pi, hypot, lerp, sat } from './core.js'
+import { T, scene, group, mesh, Batch, clock, v, cos, sin, pi, hypot, sat } from './core.js'
 import { height } from './land.js'
 import { snow, night } from './climate.js'
 
@@ -102,40 +102,70 @@ export function waterfowl() {
       ring.layers.set(1)
       ring.rotation.x = -pi * 0.5
       root.scale.setScalar((type ? 0.71 : 1.08) * (young ? 0.54 : 1))
-      flocks.push({ root, body, head, ring, x, z, rx, rz, i, young, type, offset: v() })
+      const radius = 0.54 * root.scale.y
+      Object.assign(root.userData, { radius, clearance: root.scale.y * (type ? 0.64 : 1.07) })
+      const angle = x * 0.37 - i * 0.49
+      root.position.set(x + rx * cos(angle), 0.01, z + rz * sin(angle))
+      if (height(root.position.x, root.position.z) > -0.14) root.position.set(x, 0.01, z)
+      root.rotation.y = Math.atan2(-rx * sin(angle), rz * cos(angle))
+      flocks.push({ root, body, head, ring, x, z, rx, rz, i, type, angle, radius })
     }
   }
+  let last
   return (p, t, encounter) => {
-    for (const { root, body, head, ring, x, z, rx, rz, i, young, type, offset } of flocks) {
+    const dt = Math.max(0, Math.min(0.06, t - (last ?? t)))
+    last = t
+    for (const bird of flocks) {
+      const { root, body, head, ring, x, z, rx, rz, i, type, radius } = bird
       root.visible = hypot(p.x - x, p.z - z) < 77
       if (!root.visible) continue
-      const a = t * 0.155 + x * 0.37 - i * 0.34
-      const r = 1 + 0.18 * sin(4 * i + t * 0.3)
-      let X = x + rx * r * cos(a),
-        Z = z + rz * r * sin(a)
-      let d = Math.max(0.15, hypot(X - p.x, Z - p.z))
-      const avoid = Math.abs(p.y) < 2 ? sat((2.6 - d) / 1.9) : 0
-      offset.x = lerp(offset.x, ((1.18 * (X - p.x)) / d) * avoid, 0.047)
-      offset.z = lerp(offset.z, ((1.18 * (Z - p.z)) / d) * avoid, 0.047)
-      if (height(X + offset.x, Z + offset.z) < -0.13) {
-        X += offset.x
-        Z += offset.z
+      const q = root.position
+      const d = hypot(q.x - p.x, q.z - p.z)
+      const alert = Math.abs(p.y) < 1.56 && d < 1.33 + radius
+      const forage = Math.max(0, sin(t * 0.74 + i * 2)) ** 12
+      const pace = encounter.greeting(root) && !alert ? 0 : (type ? 0.235 : 0.16) * (1 - 0.87 * forage)
+      bird.angle += dt * pace
+      const a = bird.angle
+      let dx = x + rx * cos(a) - q.x,
+        dz = z + rz * sin(a) - q.z
+      if (alert) {
+        const side = i % 2 ? 1 : -1
+        dx = q.x - p.x + 0.48 * side * (q.z - p.z)
+        dz = q.z - p.z - 0.48 * side * (q.x - p.x)
       }
+      for (const other of flocks) {
+        if (other === bird || other.x !== x) continue
+        const ox = q.x - other.root.position.x,
+          oz = q.z - other.root.position.z
+        const gap = hypot(ox, oz)
+        const push = sat((radius + other.radius + 0.28 - gap) * 3)
+        dx += push * ox
+        dz += push * oz
+      }
+      const step = Math.min(1, (dt * (alert ? 2.38 : pace * 5.8)) / Math.max(0.001, hypot(dx, dz)))
+      const moveX = dx * step,
+        moveZ = dz * step
+      const safe = (u, w) =>
+        height(u, w) < -0.14 &&
+        (Math.abs(p.y) >= 1.56 || hypot(u - p.x, w - p.z) >= Math.min(d, radius + 0.32))
+      if (safe(q.x + moveX, q.z)) q.x += moveX
+      if (safe(q.x, q.z + moveZ)) q.z += moveZ
+      const X = q.x,
+        Z = q.z
       const fly = sat((snow.value - 0.29) * 3.9)
-      root.position.set(X, Math.max(0, height(X, Z)) + 0.01 + fly * 0.081, Z)
+      q.y = 0.01 + fly * 0.1
+      const angle = Math.atan2(dx, dz) - root.rotation.y
+      if (hypot(dx, dz) > 0.025)
+        root.rotation.y += Math.atan2(sin(angle), cos(angle)) * (1 - Math.exp(-dt * (alert ? 9 : 4)))
       const joy = encounter.visit(root, type ? 'duck' : 'swan', root.scale.y * 1.06)
       ring.visible = fly < 0.67
-      root.rotation.y = Math.atan2(-rx * sin(a), rz * cos(a))
       body.rotation.z = joy * 0.14 * sin(t * 12) + 0.042 * sin(2.4 * t + i)
       body.position.y = 0.018 * sin(2.2 * t + i)
       head.position.y = 0.25 + body.position.y
       const turn = Math.atan2(p.x - X, p.z - Z) - root.rotation.y
       head.rotation.y =
         joy * Math.atan2(sin(turn), cos(turn)) * 0.46 + 0.47 * sin(t * 1.12 + i * 5) + 0.22 * cos(3 * t)
-      head.rotation.x =
-        joy * 0.45 * sin(t * 11) +
-        0.17 * sin(t * 2 + i) +
-        1.52 * Math.max(0, sin(t * 0.74 + i * 2)) ** 12
+      head.rotation.x = joy * 0.45 * sin(t * 11) + 0.17 * sin(t * 2 + i) + 1.52 * forage * (1 - joy)
     }
   }
 }

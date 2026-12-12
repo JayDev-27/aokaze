@@ -16,7 +16,8 @@ import {
   tau,
   hypot,
 } from './core.js'
-import { height, grove } from './land.js'
+import { height, soil, grove } from './land.js'
+import { homes, resident, advance } from './habitat.js'
 import { locate } from './range.js'
 import { night, snow } from './climate.js'
 const sphere = new T.SphereGeometry(1, 13, 10)
@@ -66,13 +67,19 @@ function animal(i) {
   scene.add(root)
   const [body] = root.children
   const [head, tail, ...legs] = body.children.filter((child) => child.isGroup)
+  const neck = body.getObjectByName('neck')
   const [eyes, ...ears] = head.children.filter((child) => child.isGroup)
   const fox = [0, 5, 6].includes(i),
     bunny = i === 1 || i === 4
   return {
     root,
-    animate(t, speed, joy) {
-      const stride = t * (bunny ? 7.6 : 8.1)
+    animate(t, a, joy) {
+      const { phase: stride, rest, focus } = a
+      const speed = Math.min(1, a.speed / a.walk)
+      const deer = i === 2 || i === 3
+      const sniff = rest * (0.5 + 0.5 * cos(t * (bunny ? 9 : 4)))
+      const dig = i === 6 ? rest : 0
+      const bask = i === 7 ? rest : 0
       const hop = Math.max(0, sin(stride))
       const curious = 1 - speed
       head.rotation.y = 0.18 * sin(t * 1.83) + joy * 0.2 * sin(t * 7)
@@ -80,22 +87,40 @@ function animal(i) {
       head.rotation.x =
         0.064 * sin(t * 2.35) + 0.22 * curious * Math.max(0, sin(t * 0.93)) - 0.11 * curious
       head.rotation.x += joy * (i === 2 || i === 3 ? 0.34 * (1 - cos(t * 6)) : -0.22)
-      eyes.scale.y = 1 - 0.975 * Math.max(0, cos(1.7 * t + 0.53 * sin(t))) ** 156
+      head.rotation.x +=
+        rest * (deer ? 0.83 : bunny ? 0.32 : fox ? 0.42 : 0.13) + 0.13 * sniff - 0.16 * focus
+      head.rotation.y += (focus + 0.25 * rest) * 0.26 * sin(t * 2.2)
+      if (neck) {
+        // Rotate the head about the neck base when grazing so the silhouette stays continuous.
+        const bend = rest * (1.56 + 0.095 * sniff)
+        neck.rotation.x = bend
+        head.position.set(
+          0,
+          0.77 + 0.61 * cos(bend) - 0.208 * sin(bend),
+          0.2 + 0.61 * sin(bend) + 0.208 * cos(bend),
+        )
+      } else head.position.y = (i === 7 ? 0.182 : 0.634) - rest * (fox ? 0.14 : bunny ? 0.075 : 0)
+      eyes.scale.y = (1 - bask * 0.72) * (1 - 0.975 * Math.max(0, cos(1.7 * t + 0.53 * sin(t))) ** 156)
       for (const [j, ear] of ears.entries()) {
         ear.rotation.x =
           -0.06 + 0.18 * speed * sin(stride + 0.8 * j) + 0.29 * Math.max(0, cos(t * 2.06 + 4 * j)) ** 17
+        ear.rotation.x -= 0.38 * focus + 0.27 * rest * sin(t * 1.6 + j)
         ear.rotation.y = (2 * j - 1) * (0.23 + 0.25 * sin(t * 2.8 + j))
       }
       tail.rotation.y = joy * 0.76 * sin(17 * t) + 0.53 * sin(t * (fox ? 3.65 : 2.6))
-      tail.rotation.x = 0.14 * cos(t * 3.91) + (fox ? 0.19 : 0)
+      tail.rotation.x = 0.14 * rest + 0.14 * cos(t * 3.91) + (fox ? 0.19 : 0)
+      if (i === 7) tail.rotation.y = 0.38 * sin(stride * 1.4) + 0.17 * cos(t * 1.8)
       body.position.y =
         joy * (bunny ? 0.28 : 0.055) * Math.max(0, sin(9 * t)) +
         0.006 * sin(t * 3.8) +
         speed * (bunny ? 0.21 * hop : 0.031 * Math.abs(sin(stride)))
       body.rotation.x = bunny ? -0.18 * speed * hop * cos(stride) : 0.023 * speed * sin(stride)
+      body.rotation.x += rest * 0.035 * sniff
+      body.rotation.y = i === 7 ? 0.088 * sin(stride) : 0
       for (const [j, leg] of legs.entries()) {
         const dir = (j % 2 ? 1 : -1) * (bunny || j < 2 ? 1 : -1)
         leg.rotation.x = dir * speed * 0.52 * sin(stride)
+        if (j % 2) leg.rotation.x += dig * 0.68 * sin(t * 14 + j)
         leg.children[0].rotation.x =
           -leg.rotation.x * 0.71 + 0.42 * speed * Math.max(0, dir * cos(stride))
       }
@@ -117,10 +142,6 @@ function model(i) {
   const y = deer ? 0.77 : newt ? 0.14 : 0.39
   ball(0, y, -0.06, 0.245, newt ? 0.14 : 0.267, bunny ? 0.32 : 0.46, coat)
   ball(0, y - 0.081, 0.031, 0.219, newt ? 0.085 : 0.195, 0.34, bib)
-  if (deer) {
-    ball(0, y + 0.25, 0.29, 0.136, 0.42, 0.168, coat, 0, 0.33)
-    ball(0, y + 0.197, 0.36, 0.106, 0.315, 0.126, bib, 0, 0.33)
-  }
   if (deer || newt)
     for (let k = 0; k < 25; k++) {
       const a = k * 2.4,
@@ -158,6 +179,13 @@ function model(i) {
     }
   }
   b.finish(body, fur, false)
+  if (deer) {
+    ball(0, 0.25, 0.09, 0.136, 0.42, 0.168, coat, 0, 0.33)
+    ball(0, 0.197, 0.16, 0.106, 0.315, 0.126, bib, 0, 0.33)
+    const neck = b.finish(body, fur, false)
+    neck.name = 'neck'
+    neck.position.set(0, y, 0.2)
+  }
   const head = group(
     body,
     0,
@@ -405,62 +433,53 @@ function butterflies() {
     swarm.instanceMatrix.needsUpdate = true
   }
 }
-export function critters() {
-  const swarm = butterflies(),
-    residents = []
-  for (let i = 0; i < 8; i++) {
-    for (const [r, d] of [
-      [201, 1.94],
-      [204, -2.76],
-      [219, 31],
-      [193, -38],
-      [231, -24],
-    ]) {
-      residents.push([animal(i), ...locate(i, r, d), i])
-    }
+// Fit a plane through the four paw positions, including the cross slope.
+// Rotation order keeps pitch and roll relative to the animal's heading.
+function settle(root, a) {
+  const s = sin(a.heading),
+    c = cos(a.heading)
+  const r = a.radius * 0.46
+  function sample(x, z) {
+    return soil(a.x + x * c + z * s, a.z + z * c - x * s)
   }
-  for (let [i, x, z] of [
-    [4, 1.69, 38],
-    [5, -2.5, 30],
-    [3, 8, 81],
-    [2, 86, -24],
-    [4, 5, 19],
-  ])
-    residents.push([animal(i), x, z, i])
+  const fl = sample(-r, r),
+    fr = sample(r, r),
+    bl = sample(-r, -r),
+    br = sample(r, -r)
+  const forward = (fl + fr - bl - br) / (4 * r),
+    side = (fr + br - fl - bl) / (4 * r)
+  const center = (fl + fr + bl + br) * 0.25
+  const lift = Math.abs(fl + br - fr - bl) * 0.25
+  root.position.set(a.x, Math.max(a.y, center + lift) + 0.014, a.z)
+  root.rotation.set(-Math.atan(forward), a.heading, Math.atan(side / Math.hypot(1, forward)), 'YXZ')
+}
+
+export function critters() {
+  const swarm = butterflies()
+  const residents = homes()
+    .map((site, id) => resident(...site, id))
+    .filter(Boolean)
+  for (const a of residents) {
+    a.model = animal(a.species)
+    const data = a.model.root.userData
+    data.radius = a.radius
+    data.clearance = a.clearance
+  }
+  let last
   return (p, t, encounter) => {
+    const dt = Math.max(0, Math.min(0.06, t - (last ?? t)))
+    last = t
     swarm(p, t)
-    for (let [{ root, animate }, x, z, i] of residents) {
-      root.visible = hypot(x - p.x, z - p.z) < 48
+    for (const a of residents) {
+      const { root, animate } = a.model
+      const d = hypot(a.x - p.x, a.z - p.z)
+      root.visible = d < 48
+      if (d > 64) continue
+      advance(a, p, dt, residents, encounter.greeting(root))
       if (!root.visible) continue
-      const data = root.userData
-      const dt = Math.min(0.06, t - (data.time ?? t))
-      data.time = t
-      const near = hypot(x - p.x, z - p.z) < 5
-      const phase = (data.phase = (data.phase ?? x * 0.38) + (near ? 0 : dt * 0.65))
-      const move = near ? 0 : Math.sin(phase) ** 2
-      const a = phase - 0.5 * sin(phase * 2),
-        X = x + 0.86 * sin(a),
-        Z = z + 0.91 * cos(a)
-      // Step aside as a visitor comes close, then return to the home patch.
-      const proximity = hypot(p.x - X, p.z - Z)
-      const margin = i === 2 || i === 3 ? 1.51 : 1.12
-      const avoid = Math.max(0, margin - proximity)
-      const dir = near ? Math.atan2(p.x - X, p.z - Z) : a + pi * 0.5
-      const ease = 1 - Math.exp(-dt * 11)
-      data.dx = (data.dx || 0) * (1 - ease) - ease * avoid * sin(dir)
-      data.dz = (data.dz || 0) * (1 - ease) - ease * avoid * cos(dir)
-      const u = X + data.dx,
-        w = Z + data.dz
-      root.rotation.y +=
-        (1 - Math.exp(-dt * 6)) * Math.atan2(sin(dir - root.rotation.y), cos(dir - root.rotation.y))
-      root.position.set(u, height(u, w), w)
-      const slope =
-        (height(u + 0.26 * sin(dir), w + 0.26 * cos(dir)) -
-          height(u - 0.26 * sin(dir), w - 0.26 * cos(dir))) /
-        0.52
-      root.rotation.x = -Math.atan(slope) * 0.81
-      const joy = encounter.visit(root, i, i === 2 || i === 3 ? 1.92 : i === 7 ? 0.43 : 1.05)
-      animate(t + x, Math.max(move, Math.min(1, avoid * 0.89)), joy)
+      settle(root, a)
+      const joy = encounter.visit(root, a.species, a.clearance)
+      animate(t + a.homeX, a, joy)
     }
   }
 }

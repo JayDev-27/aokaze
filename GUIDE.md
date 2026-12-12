@@ -67,16 +67,16 @@ Open the map with **M** or tap the minimap. Select a fast travel destination by 
 
 | Direction | Biome | Wildlife and vegetation |
 | --- | --- | --- |
-| North | Snow | Arctic foxes among snow-covered conifers |
-| Northeast | Alpine tundra | Mountain hares, low herbs and purple flowers |
-| East | Subalpine | Stags, evergreens and lupines |
-| Southeast | Forest | Spotted fawns, butterflies and woodland flowers |
-| South | Grassland | Rabbits, butterflies and wildflower meadows |
-| Southwest | Foothills | Red foxes, autumn groves and red flowers |
-| West | Desert | Fennecs, flowering cacti and succulents |
-| Northwest | Volcano | Fire salamanders and rust-colored rosettes |
+| North | Snow | Arctic foxes tracking scents among frosted conifers and blue ice crystals |
+| Northeast | Alpine tundra | Mountain hares nibbling among low pink and gold flowers |
+| East | Subalpine | Grazing stags, evergreens, lupines and tall fireweed |
+| Southeast | Forest | Spotted fawns, butterflies, ferns and red-capped mushrooms |
+| South | Grassland | Rabbits, butterflies, golden grasses and wildflowers |
+| Southwest | Foothills | Red foxes, autumn ferns and birch groves |
+| West | Desert | Fennecs digging near prickly pears and layered sandstone |
+| Northwest | Volcano | Fire salamanders basking among basalt columns and glowing crystals |
 
-Stop near a rabbit, fox, deer, salamander or waterbird and press **E** or tap the greeting. Your character turns to wave or bow. Watch for the animal’s reply and a little heart. Try the rabbit just downhill from the starting point.
+Approach slowly. Animals wander, pause to feed or rest, and move away if you crowd them. Ducks and swans paddle around swimmers. Stop near a rabbit, fox, deer, salamander or waterbird and press **E** or tap the greeting. Your character turns to wave or bow. Watch for the animal’s reply and a little heart. Try the rabbit just downhill from the starting point.
 
 Lava flows are visual and safe to cross. Weather controls still affect the whole world. Look below the Sky Palace for the twin falls. Seven more falls descend from the smaller islands.
 

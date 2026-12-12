@@ -1,3 +1,4 @@
+import { avoidAnimals } from './habitat.js'
 import { T, paint, scene, sin, smooth } from './core.js'
 import { chime } from './audio.js'
 
@@ -22,6 +23,7 @@ export function encounters(button, stopMoving) {
   )
   heart.visible = false
   scene.add(heart)
+  const contacts = []
   let closest,
     distance,
     active,
@@ -40,7 +42,14 @@ export function encounters(button, stopMoving) {
     chime()
   }
   return {
+    move(p, x, z) {
+      return avoidAnimals(p, x, z, contacts)
+    },
+    greeting(root) {
+      return root === active
+    },
     begin(hero, t, enabled) {
+      contacts.length = 0
       if (active && t - start >= 2.32) active = null
       closest = null
       distance = enabled && t - start > 2.55 ? 2.95 : 0
@@ -52,6 +61,7 @@ export function encounters(button, stopMoving) {
       const p = player.root.position
       const bird = typeof species === 'string'
       const d = root.position.distanceTo(p)
+      if (d < 4) contacts.push(root)
       if (d < distance && Math.abs(root.position.y - p.y) < (bird ? 1.52 : 1.1)) {
         closest = root
         distance = d

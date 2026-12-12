@@ -848,6 +848,7 @@ function movement(dt) {
     x *= edge / radius
     z *= edge / radius
   }
+  ;[x, z] = encounter.move(p, x, z)
   for (let [a, b, r, h, square] of solids) {
     let dx = x - a,
       dz = z - b,
@@ -1075,6 +1076,16 @@ function cameraFollow(dt) {
       }
     }
   }
+  const mountain = region(p.x, p.z) >= 0
+  if (mountain) {
+    // Shorten the boom against a steep uphill face before lifting the eye.
+    for (let l = 1.65; l < d; l += 0.15) {
+      if (height(p.x + dx * l, p.z + dz * l) > eye + l * (dy + 0.48)) {
+        d = l
+        break
+      }
+    }
+  }
   d = bridgeCamera(p, eye, dx, dy, dz, d)
   d = roofCamera(p, eye, dx, dy, dz, d)
   distance = d < distance ? d : lerp(distance, d, sat(dt * 7))
@@ -1085,7 +1096,8 @@ function cameraFollow(dt) {
   if (!inside) {
     for (let a = 0.18; a <= 1; a += 0.092) {
       let h = cameraFloor(lerp(p.x, X, a), lerp(p.z, Z, a))
-      Y = Math.max(Y, eye + (h + 0.54 - eye) / a)
+      const target = mountain ? p.y + 0.38 : eye
+      Y = Math.max(Y, target + (h + 0.54 - target) / a)
     }
   }
   if (underpass(X, Z, p.y) && eye < deck(Z) - 0.24) Y = Math.min(Y, deck(Z) - 0.36)

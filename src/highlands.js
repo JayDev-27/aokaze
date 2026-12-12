@@ -1,3 +1,4 @@
+import { biomeDetails } from './biomeDetails.js'
 import { pineForest } from './conifers.js'
 import { leafTexture, flowerAtlas } from './garden.js'
 import {
@@ -77,7 +78,15 @@ export function mineral(rocks = false, occlusion) {
    outgoingLight*=.75+.28*n+face*(.085*vein-.21*smoothstep(.89,1.,vein));
    if(p.x< -151. && abs(p.z)<.38*abs(p.x)){
      float ripple=sin(uv.x*19.+3.*sin(uv.y*1.2+uv.x*.23)+.48*n);
-     outgoingLight*=1.+.085*ripple;
+     float bands=sin(p.y*6.1+.56*n+sin(p.z*.72));
+     outgoingLight*=1.+.085*ripple+face*(.098*bands-.115*smoothstep(.89,.99,bands));
+     outgoingLight+=face*vec3(.067,.025,.009)*smoothstep(.66,.99,bands);
+   }
+   if(p.z< -153. && abs(p.x)<.38*abs(p.z)){
+     float frost=valueNoise(uv*53.);
+     float drift=sin(uv.y*8.+2.7*sin(uv.x*.89)+n);
+     outgoingLight*=1.+.044*drift+.14*(frost-.5);
+     outgoingLight+=vec3(.41,.72,1.)*smoothstep(.858,.99,frost)*(.52+.45*sin(17.*n+now*3.1));
    }
    ${
      rocks
@@ -314,6 +323,22 @@ export async function highlands(paintFrame) {
         }
       } else {
         plants.rod(x, y - 1, z, x, y + h * 0.93, z, h * 0.038, i === 5 ? 0xefe4ce : 0x573934, 0.18, 6)
+        if (i === 5)
+          for (let band = 0; band < 13; band++) {
+            const a = band * 2.4,
+              t = 0.035 * band
+            const r = h * 0.038 * (1 - t * 0.86)
+            plants.box(
+              x + sin(a) * r,
+              y + t * h,
+              z + cos(a) * r,
+              r * 1.13,
+              0.028 + 0.02 * cos(band * 4),
+              0.025,
+              0x654036,
+              a,
+            )
+          }
         if (i === 0 || i === 2) {
           pines.push([x, y, z, h, i === 0])
         } else {
@@ -346,13 +371,25 @@ export async function highlands(paintFrame) {
     if (i > 0 && i < 6) {
       for (let k = 0; k < 550; k++) {
         const [x, , z] = k < 75 ? [cx + rand() * 32 - 16, 0, cz + rand() * 32 - 16] : place()
-        const kind = [0, 3, 3, 0, k % 3, 2][i]
+        const kind = [
+          0,
+          k % 4 === 0 ? 3 : 1,
+          k % 3 === 0 ? 0 : 3,
+          k % 5 === 0 ? 1 : 0,
+          k % 3,
+          k % 4 === 0 ? 0 : 2,
+        ][i]
         for (let j = 0; j < 10; j++) {
           const X = x + rand() * 4 - 2,
             Z = z + rand() * 4 - 2,
-            h = (0.22 + rand() * 0.4) * (kind === 3 ? 1.21 : 0.89),
+            h = (0.22 + rand() * 0.4) * (i === 1 ? 0.72 : kind === 3 ? 1.21 : 0.89),
             Y = ground(X, Z)
-          if (Y < 0.18) continue
+          if (
+            Y < 0.18 ||
+            Math.abs(Y - ground(X + 0.29, Z)) > 0.31 ||
+            Math.abs(Y - ground(X, Z + 0.29)) > 0.31
+          )
+            continue
           for (let a = 0; a < 2; a++) card(X, Y - 0.07, Z, h * 0.39, h, j + a * 1.57, 0xffffff, kind)
         }
       }
@@ -360,7 +397,16 @@ export async function highlands(paintFrame) {
     const flowers = finishCards(blooms)
     for (let k = 0; k < 430; k++) {
       const [x, y, z] = place()
-      if (y < 0.18 || caldera(x, z) < 48 || hypot(x - cx, z - cz) < 2) continue
+      if (
+        i === 0 ||
+        i === 7 ||
+        Math.abs(y - ground(x + 0.4, z)) > 0.37 ||
+        Math.abs(y - ground(x, z + 0.4)) > 0.37 ||
+        y < 0.18 ||
+        caldera(x, z) < 48 ||
+        hypot(x - cx, z - cz) < 2
+      )
+        continue
       const h = 0.24 + rand() * (i === 1 ? 0.41 : 1.04)
       const tone = [0x38757b, 0xaab545, 0x52a122, 0x4ac359, 0xbddc39, 0xd1a32c, 0x78b18a, 0x994846][i]
       for (let j = 0; j < 9; j++)
@@ -396,15 +442,22 @@ export async function highlands(paintFrame) {
           Z = z + 0.87 * scale * sin(j * 2.4),
           Y = ground(X, Z)
         const H = scale * (2.61 - 0.39 * j)
-        b.rod(X, Y - 0.59, Z, X, Y + H, Z, scale * 0.52, c, 0.84, 6)
+        const foot = Math.min(
+          Y - 0.59,
+          ground(X + scale * 0.58, Z),
+          ground(X - scale * 0.58, Z),
+          ground(X, Z + scale * 0.58),
+          ground(X, Z - scale * 0.58),
+        )
+        b.rod(X, foot - 0.12, Z, X, Y + H, Z, scale * 0.52, c, 0.84, 6)
         b.rod(X, Y + H * 0.97, Z, X, Y + H + 0.072, Z, scale * 0.45, 0x595366, 0.92, 6)
       }
       solids.push([x, z, scale * 1.03, h + scale * 2.61])
     }
     const land = b.finish(scene, stone, false)
     const trees = plants.p.length ? plants.finish(scene, foliage, false) : null
-    const herbs = small.finish(scene, foliage, false)
-    parts.push([cx, cz, land, trees, herbs, leaves, flowers])
+    const herbs = small.p.length ? small.finish(scene, foliage, false) : null
+    parts.push([cx, cz, land, trees, herbs, leaves, flowers, biomeDetails(i)])
   }
   smoke()
   const sparks = new T.BufferGeometry()
@@ -437,13 +490,14 @@ export async function highlands(paintFrame) {
   const pasture = grassPatch(),
     fauna = critters()
   return (p, t, encounter) => {
-    for (const [x, z, rocks, trees, herbs, leaves, flowers] of parts) {
+    for (const [x, z, rocks, trees, herbs, leaves, flowers, details] of parts) {
       const d = hypot(p.x - x, p.z - z)
       rocks.visible = d < 188
       if (trees) trees.visible = d < 207
       if (leaves) leaves.visible = d < 207
       if (flowers) flowers.visible = d < 112
-      herbs.visible = d < 118
+      if (herbs) herbs.visible = d < 118
+      details(p, d)
     }
     pasture(p)
     fauna(p, t, encounter)
