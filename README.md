@@ -74,7 +74,7 @@ npm run dev
 
 ## Behind the scenery
 
-Three.js builds the terrain from a seed. Grass tiles follow the player, vegetation is batched by region and the seabed forms around the swimmer. Adaptive graphics adjusts the pixel budget while you play. Switch to **Ultra** for sharper reflections or **Battery saver** for lighter rendering.
+Three.js builds the terrain from a seed. Grass tiles follow the player, vegetation is batched by region and the seabed forms around the swimmer. **Ultra** is the default. Choose **Adaptive** to balance sharpness with frame rate or **Battery saver** for lighter rendering. The game remembers your choice in this browser.
 
 The [art notes](art.md) describe the character textures and sky. The [trailer project](trailer/) includes the camera paths, title sequences and original instrumental score.
 

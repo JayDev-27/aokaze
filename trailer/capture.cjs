@@ -20,7 +20,11 @@ const { chromium } = require('playwright'),
       .replaceAll('requestAnimationFrame(draw)', 'void 0')
       .replace('if (!modal && !tour) movement(dt)', 'direct()')
       .replace('else cameraFollow(dt)', 'else {}')
-      .replace('let quality = 0', 'let quality = 1')
+      .replace('quality = initialPreset()', 'quality = 1')
+      .replace(
+        'renderer.setDrawingBufferSize(width, height, scale)',
+        'renderer.setDrawingBufferSize(width, height, 1)',
+      )
       .replace('heroY = onGround ? lerp(heroY, p.y, sat(dt * 32)) : p.y', 'heroY = p.y')
     if (!s.includes('direct()') || s.includes('requestAnimationFrame(draw)'))
       throw new Error('Update the camera hooks to match src/main.js')

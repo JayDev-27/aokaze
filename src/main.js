@@ -1,3 +1,4 @@
+import { presets, initialPreset, renderScale, adaptiveScale } from './graphics.js'
 import { stage, prepareScene, reveal, failLoading } from './loading.js'
 import { blossomGrove } from './blossom.js'
 import { viewControls } from './viewControls.js'
@@ -77,12 +78,17 @@ renderer.shadowMap.autoUpdate = false
 const camera = new T.PerspectiveCamera(60, 1, 0.046, 680)
 // Layer 1 contains small foreground detail that is subpixel in the water reflection.
 camera.layers.enable(1)
-let quality = 0,
-  resolution = 1,
-  slow = 0
+let quality = initialPreset(),
+  adaptive = adaptiveScale()
+const coarse = matchMedia('(pointer: coarse)')
+function applyQuality() {
+  reflectionQuality(quality)
+  $('#quality').textContent = 'Graphics · ' + presets[quality]
+}
+applyQuality()
 let sideways = false
 function resize() {
-  sideways = matchMedia('(pointer: coarse)').matches && innerWidth < innerHeight
+  sideways = coarse.matches && innerWidth < innerHeight
   document.body.classList.toggle('sideways', sideways)
   const width = sideways ? innerHeight : innerWidth,
     height = sideways ? innerWidth : innerHeight
@@ -90,11 +96,8 @@ function resize() {
   camera.aspect = ratio
   camera.fov = 64 + Math.max(0, 1.18 - ratio) * 23
   camera.updateProjectionMatrix()
-  let cap = [1750000 * resolution, 4600000, 900000][quality]
-  renderer.setPixelRatio(
-    Math.min(devicePixelRatio, Math.sqrt(cap / (innerHeight * innerWidth)), quality === 0 ? 1.42 : 2),
-  )
-  renderer.setSize(width, height, false)
+  const scale = renderScale(quality, width, height, devicePixelRatio, coarse.matches, adaptive.value)
+  renderer.setDrawingBufferSize(width, height, scale)
 }
 addEventListener('resize', () => {
   resize()
@@ -542,12 +545,14 @@ $('#restart').onclick = () => {
   say('A new adventure begins')
 }
 $('#quality').onclick = () => {
-  quality = (quality + 1) % 3
-  reflectionQuality(quality)
-  resolution = 1
+  quality = (quality + presets.length - 1) % presets.length
+  adaptive = adaptiveScale()
+  applyQuality()
+  try {
+    localStorage.setItem('aokaze.graphics', presets[quality])
+  } catch {}
   resize()
   dirty = true
-  $('#quality').textContent = 'Graphics · ' + ['Adaptive', 'Ultra', 'Battery saver'][quality]
 }
 $('#save').onclick = () => {
   if (underwater() && garden) garden(renderer, camera, yuna.root, elapsed)
@@ -1130,14 +1135,7 @@ function draw(ms) {
     )
     reveal()
   }
-  if (quality === 0 && frame > 60) {
-    slow = lerp(slow, delta, 0.035)
-    if (slow > 0.023 && resolution > 0.5) {
-      resolution *= 0.8
-      resize()
-      slow = 0
-    }
-  }
+  if (quality === 0 && frame > 60 && !modal && adaptive.observe(delta)) resize()
   frame++
   dirty = false
 }

@@ -58,7 +58,7 @@ There are five folded gold cranes hidden around the world. Approach one and pres
 
 On land, use 1 for Wave, 2 for Bow, 3 for Cheer, 4 for Salute and 5 for Dance. A gesture turns the active character toward the camera. Movement cancels the gesture. Number keys work in photo mode too.
 
-Use Adaptive graphics for automatic resolution changes. **Ultra** raises the pixel budget and doubles the reflection texture width and height compared with Adaptive. The extra detail requires more GPU time. Battery saver lowers the resolution and updates reflections less often.
+The game starts in **Ultra** and remembers the preset you select in Pause → Graphics when browser storage is available. Ultra targets the screen resolution up to 8.29 million pixels on desktop and 3.2 million on touch screens. It doubles the reflection texture width and height compared with Adaptive. Adaptive reduces resolution during sustained slowdowns and restores detail when the frame rate recovers. Battery saver lowers the resolution and updates reflections less often.
 
 ## Mountain ring
 
