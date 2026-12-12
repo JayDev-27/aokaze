@@ -1,0 +1,454 @@
+import {
+  T,
+  scene,
+  paint,
+  clock,
+  group,
+  mesh,
+  geometry,
+  grid,
+  Batch,
+  col,
+  v,
+  cos,
+  sin,
+  pi,
+  tau,
+  hypot,
+} from './core.js'
+import { height, grove } from './land.js'
+import { locate } from './range.js'
+import { night, snow } from './climate.js'
+const sphere = new T.SphereGeometry(1, 13, 10)
+const fur = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
+fur.onBeforeCompile = (s) => {
+  s.vertexShader =
+    'varying vec3 coatPoint;\n' +
+    s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\ncoatPoint=position;')
+  s.fragmentShader =
+    `varying vec3 coatPoint;
+    float fibre(vec2 xy){
+      vec2 cell=floor(xy);
+      return fract(52.982*fract(dot(cell,vec2(.06711,.005837))));
+    }
+  ` +
+    s.fragmentShader.replace(
+      '#include <opaque_fragment>',
+      `
+    vec2 uv=vec2(coatPoint.x+.71*coatPoint.z,coatPoint.y+.29*coatPoint.z);
+    uv.x+=.006*sin(uv.y*51.+uv.x*38.)+.021*sin(uv.y*9.);
+    float fine=fibre(uv*vec2(527.,129.));
+    float fuzz=fibre(uv*vec2(226.,52.));
+    float rim=pow(1.-clamp(abs(dot(normal,normalize(vViewPosition))),0.,1.),3.);
+    outgoingLight*=1.+((fine-.5)*.32+(fuzz-.5)*.21)*(1.-smoothstep(2.5,8.,length(vViewPosition)));
+    outgoingLight+=rim*(.32*diffuseColor.rgb+vec3(.061,.042,.024))*(.63+.74*fine);
+    #include <opaque_fragment>
+  `,
+    )
+}
+const glossy = new T.MeshPhongMaterial({ vertexColors: true, specular: 0xdad5cb, shininess: 65 })
+const contact = new T.MeshBasicMaterial({
+  map: paint(64, 64, (c) => {
+    const grad = c.createRadialGradient(32, 32, 0, 32, 32, 32)
+    grad.addColorStop(0, '#101028bb')
+    grad.addColorStop(0.57, '#16122867')
+    grad.addColorStop(1, '#10102800')
+    c.fillStyle = grad
+    c.fillRect(0, 0, 64, 64)
+  }),
+  transparent: true,
+  depthWrite: false,
+})
+const templates = []
+function animal(i) {
+  // Share mesh buffers without sharing animated joints.
+  const root = (templates[i] ??= model(i)).clone()
+  scene.add(root)
+  const [body] = root.children
+  const [head, tail, ...legs] = body.children.filter((child) => child.isGroup)
+  const [eyes, ...ears] = head.children.filter((child) => child.isGroup)
+  const fox = [0, 5, 6].includes(i),
+    bunny = i === 1 || i === 4
+  return {
+    root,
+    animate(t, speed, look) {
+      const stride = t * (bunny ? 7.6 : 8.1)
+      const hop = Math.max(0, sin(stride))
+      const curious = 1 - speed
+      head.rotation.y = 0.18 * sin(t * 1.83) + look
+      head.rotation.z = 0.092 * curious * sin(t * 1.63)
+      head.rotation.x =
+        0.064 * sin(t * 2.35) + 0.22 * curious * Math.max(0, sin(t * 0.93)) - 0.11 * curious
+      eyes.scale.y = 1 - 0.975 * Math.max(0, cos(1.7 * t + 0.53 * sin(t))) ** 156
+      for (const [j, ear] of ears.entries()) {
+        ear.rotation.x =
+          -0.06 + 0.18 * speed * sin(stride + 0.8 * j) + 0.29 * Math.max(0, cos(t * 2.06 + 4 * j)) ** 17
+        ear.rotation.y = (2 * j - 1) * (0.23 + 0.25 * sin(t * 2.8 + j))
+      }
+      tail.rotation.y = 0.53 * sin(t * (fox ? 3.65 : 2.6))
+      tail.rotation.x = 0.14 * cos(t * 3.91) + (fox ? 0.19 : 0)
+      body.position.y =
+        0.006 * sin(t * 3.8) + speed * (bunny ? 0.21 * hop : 0.031 * Math.abs(sin(stride)))
+      body.rotation.x = bunny ? -0.18 * speed * hop * cos(stride) : 0.023 * speed * sin(stride)
+      for (const [j, leg] of legs.entries()) {
+        const dir = (j % 2 ? 1 : -1) * (bunny || j < 2 ? 1 : -1)
+        leg.rotation.x = dir * speed * 0.52 * sin(stride)
+        leg.children[0].rotation.x =
+          -leg.rotation.x * 0.71 + 0.42 * speed * Math.max(0, dir * cos(stride))
+      }
+    },
+  }
+}
+function model(i) {
+  const deer = i === 2 || i === 3,
+    bunny = i === 1 || i === 4,
+    newt = i === 7,
+    fox = !deer && !bunny && !newt
+  const coat = [0xe5f4ff, 0xf9f7ed, 0x955136, 0xe59454, 0xe8b07c, 0xe75727, 0xf2bc73, 0x302538][i]
+  const bib = newt ? 0xff9c21 : 0xffefcf,
+    dark = 0x301d29
+  const root = new T.Group(),
+    body = group(root),
+    b = new Batch()
+  const ball = (...a) => b.put(sphere, ...a)
+  const y = deer ? 0.77 : newt ? 0.14 : 0.39
+  ball(0, y, -0.06, 0.245, newt ? 0.14 : 0.267, bunny ? 0.32 : 0.46, coat)
+  ball(0, y - 0.081, 0.031, 0.219, newt ? 0.085 : 0.195, 0.34, bib)
+  if (deer) {
+    ball(0, y + 0.25, 0.29, 0.136, 0.42, 0.168, coat, 0, 0.33)
+    ball(0, y + 0.197, 0.36, 0.106, 0.315, 0.126, bib, 0, 0.33)
+  }
+  if (deer || newt)
+    for (let k = 0; k < 25; k++) {
+      const a = k * 2.4,
+        z = 0.318 * sin(36 * k),
+        r = Math.sqrt(1 - (z * z) / 0.46 ** 2)
+      ball(
+        cos(a) * 0.237 * r,
+        y + Math.abs(sin(a)) * r * (newt ? 0.136 : 0.259),
+        z - 0.06,
+        0.017,
+        0.015,
+        0.027,
+        newt ? 0xff7324 : bib,
+      )
+    }
+  if (!newt) {
+    for (const side of [-1, 1]) {
+      ball(side * 0.103, y - 0.01, -0.214, bunny ? 0.17 : 0.14, bunny ? 0.251 : 0.234, 0.225, coat)
+      if (fox)
+        for (let j = 0; j < 6; j++) {
+          const dx = side * (0.029 + 0.019 * j)
+          b.rod(
+            dx,
+            y + 0.064,
+            0.283,
+            dx * 1.24,
+            y - 0.117 + 0.008 * j,
+            0.392 - 0.003 * j * j,
+            0.039,
+            bib,
+            0.06,
+            6,
+          )
+        }
+    }
+  }
+  b.finish(body, fur, false)
+  const head = group(
+    body,
+    0,
+    y + (deer ? 0.61 : newt ? 0.042 : 0.244),
+    deer ? 0.408 : bunny ? 0.24 : 0.362,
+  )
+  const eyes = group(head, 0, 0.019, -0.016)
+  ball(0, 0, 0, 0.255, newt ? 0.143 : 0.226, 0.233, coat)
+  ball(0, -0.082, 0.089, 0.23, newt ? 0.072 : 0.138, 0.153, bib)
+  if (!bunny && !newt) {
+    ball(0, -0.059, 0.2, 0.121, 0.089, 0.148, bib)
+    ball(0, -0.016, 0.204, 0.089, 0.069, 0.125, coat)
+  }
+  if (!newt) {
+    const nose = bunny ? 0.249 : 0.342
+    ball(0, -0.036, nose, 0.038, 0.024, 0.022, bunny ? 0xb86059 : dark)
+    ball(-0.01, -0.026, nose + 0.018, 0.013, 0.005, 0.006, 0xffe4dc)
+    b.rod(0, -0.055, nose, 0, -0.089, nose - 0.003, 0.004, dark)
+    for (let s of [-1, 1]) {
+      ball(s * 0.046, -0.094, nose - 0.032, 0.073, 0.052, 0.039, bib)
+      for (let j = 0; j < 5; j++) {
+        b.rod(
+          s * 0.076,
+          -0.084 - 0.007 * j,
+          nose - 0.009,
+          s * (0.266 + 0.038 * sin(j * 7)),
+          -0.098 + 0.035 * (j - 2),
+          nose + 0.034 * cos(j),
+          0.0028,
+          0xf7dcc2,
+          0.11,
+          3,
+        )
+        ball(
+          s * (0.067 + 0.021 * sin(j * 4)),
+          -0.073 - 0.008 * j,
+          nose + 0.004,
+          0.004,
+          0.004,
+          0.004,
+          0x955845,
+        )
+      }
+      if (fox)
+        for (let j = 0; j < 6; j++)
+          b.rod(
+            s * 0.177,
+            0.047 - j * 0.034,
+            0.087,
+            s * (0.316 - 0.006 * j),
+            0.02 - j * 0.04,
+            0.049,
+            0.072,
+            j < 2 ? coat : bib,
+            0.02,
+            6,
+          )
+    }
+  }
+  b.finish(head, fur, false)
+  for (const s of [-1, 1]) {
+    if (!newt) {
+      const w = i === 6 ? 0.137 : deer ? 0.093 : 0.084,
+        h = bunny ? 0.434 : i === 6 ? 0.367 : deer ? 0.245 : 0.265
+      const ear = group(head, s * 0.114, 0.127, -0.027)
+      const leaflet = grid(18, 16, (u, t, m, j) => {
+        const a = u * tau,
+          bulge = bunny || deer ? sin(pi * t) ** 0.57 : (1 - t) ** 0.71
+        const x = w * cos(a) * bulge
+        return [
+          x + s * (deer ? 0.226 : fox ? 0.097 : 0.079) * t,
+          h * t,
+          0.055 * sin(a) * bulge - 0.06 * t * t,
+          fox && t > 0.81 && i !== 0
+            ? dark
+            : sin(a) > 0.55 && t > 0.13 && t < 0.875
+              ? i === 0
+                ? 0xba9aa8
+                : j < 8
+                  ? 0xd86e6c
+                  : 0xffb79f
+              : coat,
+        ]
+      })
+      b.put(leaflet, 0, 0, 0, 1, 1, 1, 0xffffff)
+      b.finish(ear, fur, false)
+    }
+    if (i === 2) {
+      b.rod(0.098 * s, 0.14, 0, 0.23 * s, 0.54, -0.106, 0.034, 0xe4c9a3, 0.23)
+      b.rod(0.16 * s, 0.335, -0.05, 0.389 * s, 0.48, -0.085, 0.026, 0xe4c9a3, 0.15)
+      b.rod(0.267 * s, 0.404, -0.067, 0.293 * s, 0.59, -0.15, 0.019, 0xf7dfb4, 0.12)
+    }
+    if (fox || deer) ball(s * 0.136, 0.114, 0.141, 0.045, 0.015, 0.019, bib, 0, 0, s * 0.29)
+  }
+  head.scale.setScalar(deer ? 0.84 : bunny ? 1.02 : 0.98)
+  if (b.p.length) b.finish(head, fur, false)
+  for (const s of [-1, 1]) {
+    const x = s * 0.137
+    ball(x, 0, 0.186, 0.047, 0.058, 0.041, 0x321c20)
+    ball(x + s * 0.006, -0.006, 0.209, 0.037, 0.044, 0.023, fox ? 0xa75c24 : 0x663821)
+    ball(x + s * 0.01, 0.004, 0.221, 0.03, 0.041, 0.017, 0x0e1021)
+    ball(x + s * 0.012 - 0.011, 0.023, 0.237, 0.012, 0.014, 0.008, 0xffffff)
+    ball(x + s * 0.012 + 0.013, -0.015, 0.235, 0.006, 0.006, 0.004, 0xc3eeff)
+  }
+  b.finish(eyes, glossy, false)
+  const tail = group(body, 0, y, -0.32)
+  if (fox) {
+    const brush = grid(24, 25, (u, t, m, j) => {
+      const a = u * tau,
+        w = 0.19 * sin(t * pi) ** 0.64 + 0.048 * (1 - t)
+      return [
+        w * cos(a),
+        0.35 * t * t + 0.049 * sin(t * tau) + w * sin(a),
+        -0.88 * t,
+        t > 0.69 + 0.034 * sin(8 * a) ? bib : coat,
+      ]
+    })
+    b.put(brush, 0, 0, 0, 1, 1, 1, 0xffffff)
+  } else if (newt) {
+    for (let j = 0; j < 10; j++) {
+      const w = 0.15 - 0.014 * j
+      ball(0.19 * sin(j * 0.42), 0, -j * 0.083, w, w * 0.68, 0.125, j % 3 ? coat : bib)
+    }
+  } else ball(0, 0.066, -0.107, 0.103, 0.12, 0.11, bib)
+  b.finish(tail, fur, false)
+  for (const s of [-1, 1])
+    for (const f of [-1, 1]) {
+      const l = y - 0.038
+      const leg = group(body, s * (newt ? 0.23 : 0.143), l, f * (bunny ? 0.142 : 0.237) - 0.045)
+      const shin = group(leg, 0, -l * 0.53, -f * l * 0.086)
+      const w = bunny ? 0.093 : deer ? 0.069 : 0.078
+      ball(0, -l * 0.22, 0, w, l * 0.38, w * 1.26, coat)
+      b.rod(0, -l * 0.22, 0, 0, -l * 0.53, -f * l * 0.086, w, coat, 0.63)
+      b.finish(leg, fur, false)
+      b.rod(0, 0, 0, 0, -l * 0.41, f * l * 0.083, w * 0.68, fox ? 0x582e26 : coat, 0.67)
+      ball(0, -l * 0.47 + 0.049, 0.03, w, 0.051, bunny ? 0.12 : 0.081, deer || fox ? dark : bib)
+      if (!deer)
+        for (let j = -1; j <= 1; j++)
+          ball(
+            j * w * 0.61,
+            -l * 0.47 + 0.033,
+            bunny ? 0.125 : 0.087,
+            w * 0.38,
+            0.033,
+            0.039,
+            fox ? 0x482728 : bib,
+          )
+      b.finish(shin, fur, false)
+    }
+  body.scale.setScalar(bunny ? 0.86 : newt ? 1.27 : i === 2 ? 1.26 : 1)
+  const shade = mesh(new T.PlaneGeometry(1.14, 1.62), contact, root)
+  shade.rotation.x = -pi / 2
+  shade.position.y = 0.049
+  return root
+}
+function butterflies() {
+  const pattern = paint(256, 256, (c) => {
+    c.fillStyle = '#191338'
+    const wing = new Path2D(
+      'M 0 128 Q 180 -56 242 25 Q 268 105 142 130 Q 208 212 119 241 Q 36 247 0 128',
+    )
+    c.fill(wing)
+    c.save()
+    c.clip(wing)
+    for (let i = 0; i < 13; i++) {
+      const a = i * 0.169 - 0.854
+      c.save()
+      c.translate(8, 128)
+      c.rotate(a)
+      c.fillStyle = i % 2 ? '#ffecca' : '#ffffff'
+      c.beginPath()
+      c.ellipse(105, 0, 131, 14, 0, 0, tau)
+      c.fill()
+      c.restore()
+    }
+    c.lineWidth = 38
+    c.strokeStyle = '#191630'
+    c.stroke(wing)
+    for (let i = 0; i < 12; i++) {
+      c.beginPath()
+      c.fillStyle = 'white'
+      c.arc(226 - i * i * 0.53, 22 + i * 9, 3.6, 0, tau)
+      c.fill()
+    }
+    c.restore()
+  })
+  const g = geometry(
+    [-0.17, 0, -0.104, 0, 0, -0.104, 0.17, 0, -0.104, -0.17, 0, 0.104, 0, 0, 0.104, 0.17, 0, 0.104],
+    [0, 1, 3, 3, 1, 4, 1, 2, 4, 4, 2, 5],
+    null,
+    [1, 0, 0, 0, 1, 0, 1, 1, 0, 1, 1, 1],
+  )
+  const m = new T.MeshBasicMaterial({ map: pattern, side: T.DoubleSide, alphaTest: 0.41 })
+  m.onBeforeCompile = (s) => {
+    s.uniforms.time = clock
+    s.vertexShader =
+      'uniform float time;\n' +
+      s.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+    float a=.49+.9*sin(time*24.+float(gl_InstanceID)*31.);
+    vec3 transformed=vec3(position.x*cos(a),abs(position.x)*sin(a),position.z);`,
+      )
+  }
+  const swarm = new T.InstancedMesh(g, m, 90),
+    o = new T.Object3D()
+  swarm.frustumCulled = false
+  scene.add(swarm)
+  const sites = [
+    [grove[0] - 6, grove[1] + 8],
+    [grove[0] + 6, grove[1] + 6],
+    [2, 38],
+    [-3, 31],
+    [5, 18],
+    [-6, -9],
+    [15, 90],
+    [90, -25],
+  ]
+  for (let i = 1; i <= 5; i++) for (let j = -2; j <= 2; j++) sites.push(locate(i, 202, 25 * j))
+  for (let j = 0; j < 90; j++) swarm.setColorAt(j, col([0xff8c19, 0xff9dda, 0x5dfbff, 0xffec54][j % 4]))
+  return (p, t) => {
+    swarm.visible = night.value < 0.57 && snow.value < 0.42
+    let n = 0
+    for (const [x, z] of sites) {
+      if (hypot(x - p.x, z - p.z) > 28) continue
+      for (let k = 0; k < 14 && n < 90; k++) {
+        const a = t * (0.76 + 0.22 * cos(k * 34)) + k * 37
+        const X = x + cos(a) * 2.8 + sin(11 * k),
+          Z = z + sin(2 * a) * 1.63
+        o.position.set(X, height(X, Z) + 0.99 + 0.44 * sin(3 * a) + 0.16 * sin(6 * a), Z)
+        o.rotation.set(0.38 * cos(3 * a), a, 0.31 * sin(2 * a))
+        o.updateMatrix()
+        swarm.setMatrixAt(n++, o.matrix)
+      }
+    }
+    swarm.count = n
+    swarm.instanceMatrix.needsUpdate = true
+  }
+}
+export function critters() {
+  const swarm = butterflies(),
+    residents = []
+  for (let i = 0; i < 8; i++) {
+    for (const [r, d] of [
+      [201, 1.94],
+      [204, -2.76],
+      [219, 31],
+      [193, -38],
+      [231, -24],
+    ]) {
+      residents.push([animal(i), ...locate(i, r, d), i])
+    }
+  }
+  for (let [i, x, z] of [
+    [4, 1.69, 38],
+    [5, -2.5, 30],
+    [3, 8, 81],
+    [2, 86, -24],
+    [4, 5, 19],
+  ])
+    residents.push([animal(i), x, z, i])
+  return (p, t) => {
+    swarm(p, t)
+    for (let [{ root, animate }, x, z, i] of residents) {
+      root.visible = hypot(x - p.x, z - p.z) < 48
+      if (!root.visible) continue
+      const data = root.userData
+      const dt = Math.min(0.06, t - (data.time ?? t))
+      data.time = t
+      const near = hypot(x - p.x, z - p.z) < 5
+      const phase = (data.phase = (data.phase ?? x * 0.38) + (near ? 0 : dt * 0.65))
+      const move = near ? 0 : Math.sin(phase) ** 2
+      const a = phase - 0.5 * sin(phase * 2),
+        X = x + 0.86 * sin(a),
+        Z = z + 0.91 * cos(a)
+      // Step aside as a visitor comes close, then return to the home patch.
+      const proximity = hypot(p.x - X, p.z - Z)
+      const margin = i === 2 || i === 3 ? 1.51 : 1.12
+      const avoid = Math.max(0, margin - proximity)
+      const dir = near ? Math.atan2(p.x - X, p.z - Z) : a + pi * 0.5
+      const ease = 1 - Math.exp(-dt * 11)
+      data.dx = (data.dx || 0) * (1 - ease) - ease * avoid * sin(dir)
+      data.dz = (data.dz || 0) * (1 - ease) - ease * avoid * cos(dir)
+      const u = X + data.dx,
+        w = Z + data.dz
+      root.rotation.y +=
+        (1 - Math.exp(-dt * 6)) * Math.atan2(sin(dir - root.rotation.y), cos(dir - root.rotation.y))
+      root.position.set(u, height(u, w), w)
+      const slope =
+        (height(u + 0.26 * sin(dir), w + 0.26 * cos(dir)) -
+          height(u - 0.26 * sin(dir), w - 0.26 * cos(dir))) /
+        0.52
+      root.rotation.x = -Math.atan(slope) * 0.81
+      animate(t + x, Math.max(move, Math.min(1, avoid * 0.89)), 0)
+    }
+  }
+}

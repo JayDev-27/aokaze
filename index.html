@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"
+    />
+    <meta name="theme-color" content="#29546c" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Ctext y='17' font-size='17'%3E🌸%3C/text%3E%3C/svg%3E"
+    />
+    <title>Aokaze • The Wind Isles</title>
+  </head>
+  <body>
+    <canvas id="world" aria-label="Aokaze, a 3D adventure on the Wind Isles"></canvas>
+    <svg style="position: absolute; width: 0; height: 0" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <symbol id="audio" viewBox="0 0 24 24">
+          <path d="M11 4 5 9H2v6h3l6 5z" fill="currentColor" />
+          <path d="M15 8q4 4 0 8m3-11q7 7 0 14" />
+        </symbol>
+        <symbol id="mute" viewBox="0 0 24 24">
+          <path d="M11 4 5 9H2v6h3l6 5z" fill="currentColor" />
+          <path d="m16 9 6 6m0-6-6 6" />
+        </symbol>
+        <symbol id="cam" viewBox="0 0 24 24">
+          <path d="M2 9q0-2 2-2h3l2-3h6l2 3h3q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z" />
+          <circle cx="12" cy="13" r="4" />
+        </symbol>
+        <symbol id="wind" viewBox="0 0 24 24">
+          <path d="M2 9h10a3 3 0 1 0-3-3M1 13h18a3 3 0 1 0-3-3M4 17h9a2.5 2.5 0 1 1-2.5 2.5" />
+        </symbol>
+        <symbol id="star" viewBox="0 0 24 24">
+          <path d="M12 1 22 12 12 23 2 12Z" />
+          <path d="m12 5 2 5 4 2-4 2-2 5-2-5-4-2 4-2z" fill="currentColor" stroke="none" />
+        </symbol>
+        <symbol id="pause" viewBox="0 0 24 24"><path d="M8 5v14m8-14v14" stroke-width="4" /></symbol>
+        <symbol id="jump" viewBox="0 0 24 24"><path d="m4 13 8-9 8 9m-8-8v15M4 20h16" /></symbol>
+        <symbol id="close" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5" /></symbol>
+      </defs>
+    </svg>
+    <div id="film"></div>
+    <div id="hud">
+      <button id="mini" title="Island map (M)" aria-label="Open island map">
+        <canvas width="320" height="320" id="compass"></canvas><b>N</b>
+      </button>
+      <div id="quest">
+        <svg><use href="#star" /></svg>
+        <div>
+          <strong id="goal">Echoes of the Wind</strong>
+          <div id="task">Gather wind sigils <span id="counter">0 / 5</span></div>
+          <button id="dragons" title="Sky Palace guardian tour (G)">
+            Visit the dragons <span>›</span>
+          </button>
+        </div>
+      </div>
+      <div id="actions">
+        <button id="time" title="Time and weather">11:36 · Clear</button>
+        <button id="sound" class="round" title="Toggle music (B)" aria-label="Toggle music">
+          <svg><use href="#mute" /></svg>
+        </button>
+        <button id="gesture" class="round" title="Emotes (H)" aria-label="Emotes" aria-expanded="false">
+          <svg viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M8 14q4 5 8 0M9 9v1m6-1v1" />
+          </svg>
+        </button>
+        <button id="photo" class="round" title="Photo mode (P)" aria-label="Photo mode">
+          <svg><use href="#cam" /></svg>
+        </button>
+        <button class="round" id="fullscreen" title="Fullscreen (V)" aria-label="Fullscreen">
+          <svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5" /></svg>
+        </button>
+        <button id="pauseGame" class="round" title="Pause and controls (Esc)" aria-label="Pause">
+          <svg><use href="#pause" /></svg>
+        </button>
+      </div>
+      <div id="emotes" hidden></div>
+      <div id="status">
+        <button id="portrait" aria-label="Switch character" title="Switch character (C)"></button>
+        <div id="energy">
+          <div>
+            <strong>Yuna</strong><svg><use href="#wind" /></svg>
+          </div>
+          <div id="bar"><div></div></div>
+        </div>
+      </div>
+      <div id="flightHint" hidden>Hold jump to climb · Hold sprint to descend</div>
+      <div id="controls">
+        <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span
+        ><span><kbd>Shift</kbd> Sprint</span><span><kbd>Space</kbd> Jump / Glide</span>
+      </div>
+      <div id="climb" hidden>Hold <kbd>Space</kbd><span>Jump</span> · <b>Climb waterfall</b></div>
+      <button id="dive" hidden>Dive <kbd>Q</kbd></button>
+      <div id="depth" hidden></div>
+      <div id="storey" hidden>
+        <strong></strong>
+        <div>
+          <button id="ascend" title="Walk upstairs (R)">↑ Upstairs</button>
+          <button id="descend" title="Walk downstairs (F)">↓ Downstairs</button>
+        </div>
+      </div>
+      <button id="chest" hidden><kbd>E</kbd> Open chest</button>
+      <button id="inspect" hidden><kbd>E</kbd> Unfold paper crane</button>
+      <button id="talk" hidden></button>
+      <div id="touch">
+        <div id="stick"><div></div></div>
+        <button class="round" id="dash" aria-label="Sprint">
+          <svg><use href="#wind" /></svg></button
+        ><button class="round" id="leap" aria-label="Jump or glide">
+          <svg><use href="#jump" /></svg>
+        </button>
+      </div>
+    </div>
+    <div id="tour" hidden><strong></strong><button id="land">Land at palace</button></div>
+    <div id="photos" hidden>
+      <button id="face">Portrait</button><button id="save">Save photo</button
+      ><button id="leave">Exit</button>
+    </div>
+    <div id="message" role="status"></div>
+    <div id="modal" hidden>
+      <section>
+        <button id="back" aria-label="Close menu">
+          <svg><use href="#close" /></svg>
+        </button>
+        <div class="eyebrow">A O K A Z E</div>
+        <div id="menu">
+          <h1>The Wind Isles</h1>
+          <p id="story">Gather the five wind sigils to open the way to the Sky Palace.</p>
+          <div class="list">
+            <div>Move <b>W A S D</b></div>
+            <div>Look around <b>Right drag / Arrows</b></div>
+            <div>Fullscreen <b>V</b></div>
+            <div>Show cursor <b>Hold Alt / Option</b></div>
+            <div>Zoom <b>Scroll / Pinch</b></div>
+            <div>Sprint <b>Shift</b></div>
+            <div>Jump <b>Space</b></div>
+            <div id="glidehelp">Glide <b>Space in midair</b></div>
+            <div>Dive / Surface <b>Q / Space</b></div>
+            <div>Island map <b>M</b></div>
+            <div>Photo mode <b>P</b></div>
+          </div>
+          <button id="openMap">World map &amp; fast travel</button>
+          <button id="falls">Visit Sky Palace Falls</button>
+          <button id="reef">Visit the Sunken Garden</button>
+          <button id="switch">Play as Ren</button>
+          <div id="skyControl">
+            <label
+              >Time<select id="light">
+                <option value="cycle">Auto</option>
+                <option value="7">Dawn</option>
+                <option value="12">Day</option>
+                <option value="17.8">Sunset</option>
+                <option value="23">Night</option>
+              </select></label
+            >
+            <label
+              >Weather<select id="weather">
+                <option value="auto">Auto</option>
+                <option value="sun">Clear</option>
+                <option value="bloom">Bloom</option>
+                <option value="rain">Rain</option>
+                <option value="snow">Snow</option>
+              </select></label
+            >
+          </div>
+          <button id="mouseMode">Camera · Hold right mouse</button>
+          <button id="quality">Graphics · Adaptive</button>
+          <button id="home">Return to the trail</button>
+          <button id="restart" hidden>Restart adventure</button>
+          <button id="resume" class="primary">Resume</button>
+        </div>
+        <div id="map" hidden>
+          <h1>The Wind Isles</h1>
+          <div class="atlas">
+            <div class="mapArea">
+              <canvas
+                width="760"
+                height="760"
+                aria-label="Map. Drag to pan, zoom and tap a location to mark it."
+              ></canvas>
+              <div class="chartTools">
+                <button id="smaller" aria-label="Zoom out">−</button
+                ><button id="larger" aria-label="Zoom in">+</button> <button id="nearby">Temples</button
+                ><button id="resetView">World</button>
+              </div>
+              <div id="pinInfo" hidden>
+                <strong></strong><button id="warp">Travel</button
+                ><button id="unpin" aria-label="Clear waypoint">×</button>
+              </div>
+            </div>
+            <div id="destinations"><div class="eyebrow">Fast travel</div></div>
+          </div>
+          <p id="legend">Drag to pan · Tap to pin · Select a numbered marker to travel</p>
+        </div>
+      </section>
+    </div>
+    <div id="loading">
+      <span>A O K A Z E</span>
+      <h1>The Wind Isles</h1>
+      <small>Opening the wind paths…</small>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

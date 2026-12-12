@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+.cloudflare/
+.wrangler/
+.env*
+.dev.vars*
+.ruff_cache/
+Aokaze-Launch.mp4
+Aokaze.html
+Aokaze-Cover.jpg
+Preview.jpg
+previews/
