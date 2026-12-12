@@ -18,6 +18,7 @@ Explore the lake and shrine town as Yuna or Ren. The east road goes up through C
 | Visit the guardians, land early or return | G | Tap the quest button, then Land at palace or Return from palace |
 | Switch between Yuna and Ren | C | Tap the portrait |
 | Move | WASD | Left stick |
+| Walk | Hold Z with WASD | Tilt the stick slightly |
 | Sprint | Hold Shift | Hold wind button |
 | Look around | Hold right or left mouse and drag, or use the arrow keys | Drag |
 | Fullscreen | V or the fullscreen icon | Fullscreen icon where supported |

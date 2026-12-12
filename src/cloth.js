@@ -71,12 +71,12 @@ function legCapsule() {
     axis.subVectors(b, start)
     inv = 1 / axis.lengthSq()
   }
-  function project(p, thigh, margin) {
+  function project(p, thigh, margin, fixedRadius) {
     offset.subVectors(p, start)
     // Continue slightly above the joint to cover the rounded hip.
     const t = Math.max(thigh ? -0.08 : 0, Math.min(1, offset.dot(axis) * inv))
     offset.addScaledVector(axis, -t)
-    const radius = (thigh ? 0.122 - 0.057 * t * t : 0.079 - 0.015 * t) + margin
+    const radius = fixedRadius ?? (thigh ? 0.122 - 0.057 * t * t : 0.079 - 0.015 * t) + margin
     const d2 = offset.lengthSq()
     if (d2 < radius * radius && d2 > 1e-12) p.addScaledVector(offset, radius / Math.sqrt(d2) - 1)
   }
@@ -91,8 +91,26 @@ const fabrics = {
   sleeve: { weight: 0.71, flow: 0.29 },
   ribbon: { weight: 0.65, flow: 0.86 },
 }
-export function wardrobe(body, chest, legs) {
+export function wardrobe(body, chest, legs, arms) {
   const pieces = []
+  const hands = [legCapsule(), legCapsule()]
+  const floor = new T.Vector3()
+  const joint = v(),
+    finger = v()
+  const torso = v()
+  function fitWaist(p, margin) {
+    torso.copy(p).applyMatrix4(toChest)
+    if (torso.y < 0 || torso.y > 0.28) return
+    const w = 0.145 + margin,
+      d = 0.112 + margin
+    const r = torso.x ** 2 / (w * w) + torso.z ** 2 / (d * d)
+    if (r < 1 && r > 0) {
+      const expand = 1 / Math.sqrt(r)
+      torso.x *= expand
+      torso.z *= expand
+      p.copy(torso).applyMatrix4(chest.matrix)
+    }
+  }
   const capsules = Array.from({ length: 4 }, legCapsule)
   const p = v(),
     knee = v(),
@@ -193,6 +211,17 @@ export function wardrobe(body, chest, legs) {
           p.set(px, py, pz)
           if (!wrapped) p.applyMatrix4(relative)
           if (!ribbon && !sleeve) {
+            // A low crouch gathers the train against the ground. Redirect
+            // excess length rearwards so the hem does not flatten into a disk.
+            const low = 0.016 - body.position.y - p.dot(floor)
+            if (low > 0) {
+              p.z += 0.72 * low
+              p.addScaledVector(floor, low - 0.72 * low * floor.z)
+            }
+            if (!cape && p.y > -0.25) fitWaist(p, kind === 'wrap' ? 0 : 0.014)
+            if (kind === 'sash' || kind === 'train') {
+              for (const hand of hands) hand.project(p, false, 0, 0.069)
+            }
             const pad = kind === 'wrap' ? 0 : kind === 'train' ? 0.014 : 0.026
             for (let k = 0; k < 4; k++) capsules[k].project(p, k % 2 === 0, pad)
           }
@@ -238,6 +267,19 @@ export function wardrobe(body, chest, legs) {
     if (dt <= 0) return
     chest.updateMatrix()
     toChest.copy(chest.matrix).invert()
+    body.updateMatrix()
+    const m = body.matrix.elements
+    floor.set(m[1], m[5], m[9])
+    for (let i = 0; i < arms.length; i++) {
+      const [arm, elbow, , hand] = arms[i]
+      arm.updateMatrix()
+      elbow.updateMatrix()
+      hand.updateMatrix()
+      relative.copy(chest.matrix).multiply(arm.matrix).multiply(elbow.matrix)
+      joint.set(0, -0.087, 0).applyMatrix4(relative)
+      finger.set(0, -0.123, 0).applyMatrix4(hand.matrix).applyMatrix4(relative)
+      hands[i].set(joint, finger)
+    }
     for (let i = 0; i < 2; i++) {
       const [upper, lower, , foot] = legs[i]
       upper.updateMatrix()

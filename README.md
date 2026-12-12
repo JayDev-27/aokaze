@@ -61,6 +61,7 @@ Play in landscape. Move with your left thumb and swipe with your right to look a
 
 | Action | Desktop | Touch |
 | --- | --- | --- |
+| Walk | Hold **Z** with **WASD** | Tilt the stick slightly |
 | Move and sprint | **WASD** and **Shift** | Stick and wind button |
 | Look around | Right-drag or use the arrow keys | Drag |
 | Jump, glide or climb | **Space** | Jump arrow |

@@ -10,13 +10,28 @@ export function hairMotion(male) {
   const joints = Array.from({ length: segments }, () => ({ pitch: 0.19, roll: 0, dp: 0, dr: 0 }))
   const breeze = new T.Vector4()
   const clearance = { value: 0 }
+  const limbs = Array.from({ length: 6 }, () => v())
   let wind = 0,
     side = 0
-  function step(t, dt, speed, flight, turn, bob, tilt, water) {
+  function step(t, dt, speed, flight, turn, bob, tilt, water, arms) {
     const moving = sat(speed / 9)
     const flow = Math.max(moving, flight)
     if (dt <= 0) return
     clearance.value = sat(flight * 30)
+    if (arms)
+      for (let i = 0; i < 2; i++) {
+        const [arm, elbow, , hand] = arms[i]
+        arm.updateMatrix()
+        elbow.updateMatrix()
+        hand.updateMatrix()
+        limbs[i * 3].copy(arm.position)
+        limbs[i * 3 + 1].copy(elbow.position).applyMatrix4(arm.matrix)
+        limbs[i * 3 + 2]
+          .set(0, -0.117, 0)
+          .applyMatrix4(hand.matrix)
+          .applyMatrix4(elbow.matrix)
+          .applyMatrix4(arm.matrix)
+      }
     const count = Math.max(1, Math.ceil(Math.min(0.1, dt) * 90))
     const h = Math.min(0.1, dt) / count
     for (let n = 0; n < count; n++) {
@@ -24,7 +39,7 @@ export function hairMotion(male) {
       side = lerp(side, turn, 1 - Math.exp(-13 * h))
       let pitch = 0.17 + 0.55 * wind + 0.085 * flight + 0.07 * bob + 0.05 * sin(t * 2.7) + 0.16 * water
       // Bowing brings the head forward. Gravity pulls the tail back down.
-      pitch = Math.max(-0.24, pitch + Math.min(0, tilt + 0.47) * 0.6)
+      pitch = Math.max(-0.55, pitch + Math.min(0, tilt + 0.34) * 0.95)
       let roll = 0.055 * sin(t * 2.08) + 0.036 * sin(t * 3.4) - 0.51 * side
       for (let i = 0; i < segments; i++) {
         const j = joints[i],
@@ -47,7 +62,7 @@ export function hairMotion(male) {
     breeze.set(t, wind, side, bob)
   }
   step(0, 1 / 120, 0, 0, 0, 0, 0, 0)
-  return { step, pins, breeze, length, clearance }
+  return { step, pins, breeze, length, clearance, limbs }
 }
 
 const vertex = `
@@ -57,8 +72,22 @@ uniform vec3 chain[${segments + 1}];
 uniform vec4 breeze;
 uniform vec3 grip;
 uniform mat4 headPose;
+uniform mat4 torsoPose;
+uniform vec3 limbs[6];
 uniform float clearance;
 uniform float segmentLength;
+// Slide the loose ends over the outer contour of the animated sleeve.
+vec3 avoid(vec3 q,vec3 a,vec3 b,float radius){
+ vec3 ab=b-a;
+ float u=clamp(dot(q-a,ab)/max(.0001,dot(ab,ab)),0.,1.);
+ vec3 offset=q-(a+u*ab);
+ float d=length(offset);
+ // Brush past the inside of the arm when it reaches across a side lock.
+ // A stable bias keeps adjacent strands together at a grazing contact.
+ vec3 away=vec3(-sign(a.x)*.87,.27,sign(q.z)*.48);
+ vec3 axis=normalize(offset+away*max(0.,radius*.6-d));
+ return q+axis*max(0.,radius+.004-d);
+}
 varying vec3 hairTangent;
 varying vec3 comb;
 
@@ -107,18 +136,34 @@ vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
    float tail=1.-smoothstep(.505,.595,q.y);
    // The mount and the shoulder blades sit behind the collar.
    float socket=1.-smoothstep(.085,.19,abs(q.y-.314));
-   float depth=.19+.095*clearance*socket+.28*max(0.,.26-q.y);
+   float depth=.19+.095*clearance*socket+.28*max(0.,.26-q.y)*smoothstep(.66,.99,torsoPose[1].y);
    q.z+=tail*max(0.,depth-q.z);
-   // Softly gather the trailing locks between the moving wing roots.
-   float width=.129+.335*max(0.,q.z-.14);
-   float spread=abs(q.x)/width;
-   float x=width*spread*pow(1.+pow(spread,6.),-1./6.);
-   q.x=mix(q.x,sign(q.x)*x,clearance*(1.-smoothstep(.57,.65,q.y)));
+   // Check the pelvis in its own frame, including while bowing.
+   vec3 hip=(torsoPose*vec4(q,1.)).xyz;
+   float waist=1.-smoothstep(.09,.27,hip.y);
+   float train=.241+.43*max(0.,.1-hip.y);
+   q.z+=waist*max(0.,train-hip.z);
  }else{
    // Slide side locks over the front of each shoulder.
    float fall=1.-smoothstep(.491,.545,q.y);
    float front=.115+.043*(1.-smoothstep(.06,.15,abs(q.x)));
    q.z-=fall*max(0.,q.z+front);
+ }
+ if(q.y<.77 && abs(q.x)>.035){
+   int i=q.x<0.?0:3;
+   q=avoid(q,limbs[i],limbs[i+1],.099);
+   q=avoid(q,limbs[i+1],limbs[i+2],.095);
+   if(q.y<.49){
+     if(abs(strand.z)>.5)q.z=max(q.z,.17);
+     else q.z=min(q.z,-.11-.052*(1.-smoothstep(.07,.145,abs(q.x))));
+   }
+ }
+ if(clearance>0.&&q.z>.08){
+   // Softly gather the trailing locks between the moving wing roots.
+   float width=.129+.335*max(0.,q.z-.14);
+   float spread=abs(q.x)/width;
+   float x=width*spread*pow(1.+pow(spread,6.),-1./6.);
+   q.x=mix(q.x,sign(q.x)*x,clearance*(1.-smoothstep(.57,.65,q.y)));
  }
  vec3 delta=q-headPose[3].xyz;
  return transpose(mat3(headPose))*delta/dot(headPose[0].xyz,headPose[0].xyz);
@@ -136,6 +181,8 @@ function silkHair(motion, male, midnight, head) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
       headPose: { value: head.matrix },
+      torsoPose: { value: head.parent.matrix },
+      limbs: { value: motion.limbs },
       clearance: motion.clearance,
       chain: { value: motion.pins },
       breeze: { value: motion.breeze },

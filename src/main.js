@@ -836,21 +836,24 @@ function movement(dt) {
     const angle = auto ?? yaw + Math.atan2(-right, forward)
     yuna.root.rotation.y += diff(angle - yuna.root.rotation.y) * (1 - Math.exp(-dt * 19))
   }
-  const vel = indoor
-    ? fast
-      ? 3.7
-      : 2.39
-    : swimming
+  const walking = key('KeyZ') && !fast && !swimming && !glide && auto == null
+  const vel = walking
+    ? 1.72
+    : indoor
       ? fast
-        ? 6.3
-        : 3.65
-      : glide
-        ? quest.won
-          ? 12
-          : 8.7
-        : fast
-          ? 9.2
-          : 5.15
+        ? 3.7
+        : 2.39
+      : swimming
+        ? fast
+          ? 6.3
+          : 3.65
+        : glide
+          ? quest.won
+            ? 12
+            : 8.7
+          : fast
+            ? 9.2
+            : 5.15
   speed = lerp(speed, moving * vel, 1 - Math.exp(-dt * (onGround ? 16 : 8)))
   const travel = indoor ? Math.min(dt * speed, 0.082 * tower.s) : dt * speed,
     heading =
