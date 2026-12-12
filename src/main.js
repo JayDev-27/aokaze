@@ -1,5 +1,5 @@
 import { presets, initialPreset, renderScale, adaptiveScale } from './graphics.js'
-import { stage, prepareScene, reveal, failLoading } from './loading.js'
+import { stage, prepareScene, reveal, failLoading, paintFrame } from './loading.js'
 import { blossomGrove } from './blossom.js'
 import { viewControls } from './viewControls.js'
 import { springs } from './springs.js'
@@ -60,6 +60,9 @@ import { makeQuest, maps, $, say, castle } from './quest.js'
 import { sound, waterAudio } from './audio.js'
 
 const canvas = $('#world')
+// Start the last texture request before yielding to the browser.
+sky()
+await stage('Gathering the clouds', 8)
 let renderer
 try {
   renderer = new T.WebGLRenderer({
@@ -86,7 +89,8 @@ function applyQuality() {
   $('#quality').textContent = 'Graphics · ' + presets[quality]
 }
 applyQuality()
-let sideways = false
+let sideways = false,
+  dirty = true
 function resize() {
   sideways = coarse.matches && innerWidth < innerHeight
   document.body.classList.toggle('sideways', sideways)
@@ -105,20 +109,25 @@ addEventListener('resize', () => {
 })
 resize()
 await stage('Raising the mountains', 12)
-sky()
-terrain()
+await terrain(paintFrame)
+await stage('Filling the lake', 17)
 ocean()
-await stage('Building the shrines', 25)
-town()
+await stage('Building the shrines', 21)
+await town(paintFrame)
+await stage('Raising the Sky Palace', 30)
 const court = dragonCourt(),
   waterGardens = springs()
 await stage('Growing the cherry trees', 38)
 forest()
+await stage('Opening the meadows', 46)
 const plants = fields(),
   air = birds()
+await stage('Waking the dragons', 55)
 const lights = wildlife(),
   patrolUpdate = guardians()
+await stage('Scattering petals', 62)
 const updateGrove = blossomGrove()
+await stage('Gathering the travellers', 69)
 const party = [makeYuna(), makeYuna(3)]
 let yuna = party[0],
   p = yuna.root.position
@@ -139,12 +148,13 @@ function changePlayer() {
 }
 $('#switch').onclick = changePlayer
 $('#portrait').onclick = changePlayer
+await stage('Charting the highlands', 76)
 const quest = makeQuest(),
   map = maps(quest)
 const indoors = treasures(halls)
 const roadside = sunflowers()
 const waterbirds = waterfowl()
-const mountainUpdate = highlands()
+const mountainUpdate = await highlands(paintFrame)
 for (let i = 0; i <= zones.length; i++) {
   const button = document.createElement('button')
   button.innerHTML =
@@ -274,7 +284,6 @@ let yaw = 0,
   deeper = false
 let frame = 0,
   last = 0,
-  dirty = true,
   heroY = 0,
   elapsed = 0
 function floor(x, z) {
@@ -1038,12 +1047,13 @@ function prepareGarden() {
 }
 const diveButton = $('#dive')
 function draw(ms) {
-  requestAnimationFrame(draw)
-  if (document.hidden) return
+  if (document.hidden || (modal && !dirty)) {
+    last = 0
+    return requestAnimationFrame(draw)
+  }
   let delta = last ? (ms - last) * 0.001 : 1 / 60,
     dt = Math.min(0.06, delta)
   last = ms
-  if (modal && !dirty) return
   if (modal) dt = 0
   elapsed += dt
   clock.value = elapsed
@@ -1126,15 +1136,19 @@ function draw(ms) {
     if (depth > 0) blendWater(renderer, depth, () => garden(renderer, camera, yuna.root, elapsed))
   }
   if (!frame) {
-    setTimeout(
-      () =>
-        window.requestIdleCallback
-          ? requestIdleCallback(prepareGarden, { timeout: 2000 })
-          : prepareGarden(),
-      1200,
-    )
-    reveal()
-  }
+    // Keep the first rendered frame behind the opaque loader until the fade begins.
+    reveal().then(() => {
+      last = 0
+      requestAnimationFrame(draw)
+      setTimeout(
+        () =>
+          window.requestIdleCallback
+            ? requestIdleCallback(prepareGarden, { timeout: 2000 })
+            : prepareGarden(),
+        1200,
+      )
+    })
+  } else requestAnimationFrame(draw)
   if (quality === 0 && frame > 60 && !modal && adaptive.observe(delta)) resize()
   frame++
   dirty = false

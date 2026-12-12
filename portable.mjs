@@ -4,6 +4,10 @@ const picture = (p) => 'data:image/jpeg;base64,' + readFileSync('public/' + p).t
 const license =
   read('node_modules/three/LICENSE') + '\nAbyssal Garden\n' + read('public/abyssal-garden-LICENSE.txt')
 let html = read('dist/index.html')
+  .replace(/(poster|src)="(\/assets\/[^"]+\.(jpg|mp4))"/g, (_, attr, path, ext) => {
+    const type = ext === 'mp4' ? 'video/mp4' : 'image/jpeg'
+    return attr + '="data:' + type + ';base64,' + readFileSync('dist' + path).toString('base64') + '"'
+  })
   .replace(
     /href="(\/assets\/logo-[^"]+\.svg)"/,
     (_, path) =>
@@ -23,13 +27,16 @@ let html = read('dist/index.html')
     return (
       '<style>' +
       read('dist' + p)
-        .replace('/moonrise.jpg', picture('moonrise.jpg'))
         .replace('/yuna.jpg', picture('yuna.jpg'))
         .replace('/ren.jpg', picture('ren.jpg')) +
       '</style>'
     )
   })
-if (html.match(/data:image\/jpeg;base64/g)?.length !== 8 || html.includes('src="/assets/'))
+if (
+  html.match(/data:image\/jpeg;base64/g)?.length !== 8 ||
+  !html.includes('data:video/mp4;base64,') ||
+  html.includes('src="/assets/')
+)
   throw Error('Failed to inline game resources')
 writeFileSync('Aokaze.html', html)
 console.log('Offline game built in Aokaze.html (' + (Buffer.byteLength(html) / 1e6).toFixed(2) + ' MB)')

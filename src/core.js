@@ -59,11 +59,17 @@ export function geometry(p, idx, colors, uv, norms) {
   return g
 }
 export function grid(u, w, fn) {
+  const builder = gridBuilder(u, w, fn)
+  for (let j = 0; j <= w; j++) builder.row(j)
+  return builder.finish()
+}
+// Large terrain meshes can be generated a few rows at a time during startup.
+export function gridBuilder(u, w, fn) {
   let p = [],
     idx = [],
     colors = [],
     uv = []
-  for (let j = 0; j <= w; j++)
+  function row(j) {
     for (let i = 0; i <= u; i++) {
       let a = p.length / 3,
         b = a + u + 1,
@@ -76,7 +82,8 @@ export function grid(u, w, fn) {
       }
       if (i < u && j < w) idx.push(a, b, a + 1, b, b + 1, a + 1)
     }
-  return geometry(p, idx, colors.length ? colors : null, uv)
+  }
+  return { row, finish: () => geometry(p, idx, colors.length ? colors : null, uv) }
 }
 export function paint(w, h, fn) {
   const c = document.createElement('canvas')

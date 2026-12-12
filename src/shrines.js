@@ -328,7 +328,7 @@ function island(x, y, z, r) {
     )
   }
 }
-export function town() {
+export async function town(paintFrame) {
   gate(3.66, height(3.66, 29.5), 29.5, 1.04)
   gate(0, 1.32, -7, 1.1)
   gate(-0.5, height(-0.5, -37), -37, 1.43)
@@ -351,9 +351,14 @@ export function town() {
   // Split the skyline into buildings so off-screen towers can be culled.
   const facade = architectureMaterial()
   b.finish(scene, facade)
+  let batchStart = performance.now()
   for (let [x, z, s, n] of plots) {
     pagoda(x, height(x, z), z, s, n)
     b.finish(scene, facade)
+    if (performance.now() - batchStart > 32) {
+      await paintFrame()
+      batchStart = performance.now()
+    }
   }
   for (let [x, z, h] of [
     [0, 78, 1.06],
@@ -365,6 +370,7 @@ export function town() {
   for (let z of [66, 89, 104, 116, 130]) for (let i of [-1, 1]) pathLamp(road(z) + 2.85 * i, z)
   for (let x of [57, 72, 86, 101, 114])
     for (let i of [-1, 1]) pathLamp(x, -21 - 2 * sin(x * 0.18) + 2.8 * i)
+  await paintFrame()
   island(-39, 24, -100, 16)
   pagoda(-39, 26, -100, 1.79, 5, true)
   b.rod(-39, 23.4, -100, -39, 25.98, -100, 17.79, 0x8ba662, 1, 48)

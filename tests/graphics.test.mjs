@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { adaptiveScale, initialPreset, renderScale } from '../src/graphics.js'
-import { T, Batch } from '../src/core.js'
+import { T, Batch, grid, gridBuilder } from '../src/core.js'
 import { vase, cushion, tea } from '../src/furnishings.js'
 import { coffer } from '../src/coffers.js'
 
@@ -47,4 +47,21 @@ test('Decorations and animated chest parts have finite geometry', () => {
     if (!m.geometry) return
     for (const a of Object.values(m.geometry.attributes)) assert.ok(a.array.every(Number.isFinite))
   })
+})
+
+test('Terrain batches keep shared edges, normals and colors across startup frames', () => {
+  const sample = (u, v) => [u, u * v, v, 0xffaa33]
+  const terrain = gridBuilder(3, 2, sample)
+  for (let row = 0; row <= 2; row++) {
+    terrain.row(row)
+    grid(1, 1, sample)
+  }
+  const mesh = terrain.finish()
+  assert.equal(mesh.index.count, 36)
+  assert.deepEqual([...mesh.index.array.slice(18, 24)], [4, 8, 5, 8, 9, 5])
+  for (const key of ['position', 'uv', 'color', 'normal']) {
+    assert.equal(mesh.attributes[key].count, 12)
+    assert.ok(mesh.attributes[key].array.every(Number.isFinite))
+  }
+  assert.equal(mesh.attributes.position.getY(11), 1)
 })

@@ -4,7 +4,7 @@ import {
   T,
   mesh,
   col,
-  grid,
+  gridBuilder,
   noise,
   fb,
   rand,
@@ -185,7 +185,7 @@ export function grassColor(x, z) {
     0.23 * noise(x * 0.037, z * 0.037)
   return f < 0.5 ? dark.clone().lerp(green, sat(2 * f)) : green.clone().lerp(light, sat(2 * f - 1))
 }
-export function terrain() {
+export async function terrain(paintFrame) {
   let detail = paint(512, 512, (ctx, w, h) => {
     let px = ctx.createImageData(w, h)
     for (let i = 0; i < w * h; i++) {
@@ -198,7 +198,8 @@ export function terrain() {
   })
   detail.wrapS = detail.wrapT = T.RepeatWrapping
   detail.repeat.set(44, 44)
-  const g = grid(448, 448, (u, w) => {
+  const size = 448
+  const surface = gridBuilder(size, size, (u, w) => {
     let x = u * 244 - 84,
       z = w * 244 - 84,
       h = x * x + z * z >= start * start ? -5 : height(x, z),
@@ -210,6 +211,15 @@ export function terrain() {
     c.multiplyScalar(0.96 + 0.14 * noise(0.28 * x, 0.28 * z) + 0.16 * noise(x * 0.1, z * 0.1))
     return [x, h, z, c]
   })
+  let batchStart = performance.now()
+  for (let row = 0; row <= size; row++) {
+    surface.row(row)
+    if (performance.now() - batchStart > 16) {
+      await paintFrame()
+      batchStart = performance.now()
+    }
+  }
+  const g = surface.finish()
   const earthMat = new T.MeshLambertMaterial({ vertexColors: true, map: detail })
   const tracks = []
   for (let i = 0; i < g.attributes.position.count; i++) {

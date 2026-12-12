@@ -164,7 +164,7 @@ function smoke() {
   plume.frustumCulled = false
   scene.add(plume)
 }
-export function highlands() {
+export async function highlands(paintFrame) {
   let ctx
   const ao = paint(1536, 1536, (c, w) => {
     ctx = c
@@ -222,6 +222,7 @@ export function highlands() {
     col(0x618968).lerp(col(0xf7ffde), t),
   ])
   for (let i = 0; i < 8; i++) {
+    await paintFrame()
     ridge(i, mat)
     let seed = 8127 + i * 37
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
