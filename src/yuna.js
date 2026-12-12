@@ -1,25 +1,9 @@
+import { wardrobe } from './cloth.js'
 import { groom } from './hair.js'
 import { portrait, skinMaterial } from './portrait.js'
 import { gestureRig } from './emotes.js'
 import { wing } from './wings.js'
-import {
-  T,
-  v,
-  group,
-  scene,
-  mesh,
-  grid,
-  col,
-  pi,
-  tau,
-  sin,
-  cos,
-  abs,
-  sat,
-  lerp,
-  rand,
-  clock,
-} from './core.js'
+import { T, v, group, scene, mesh, grid, col, pi, tau, sin, cos, abs, sat, lerp, rand } from './core.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 const cream = 0xfff7ef,
   hair = 0xfdf6ff,
@@ -33,20 +17,9 @@ const cream = 0xfff7ef,
 function silk() {
   let m = new T.MeshLambertMaterial({ side: T.DoubleSide, vertexColors: true })
   m.onBeforeCompile = (s) => {
-    s.uniforms.time = clock
     s.vertexShader =
-      'uniform float time; varying vec3 textile;\n' +
-      s.vertexShader.replace(
-        '#include <begin_vertex>',
-        `#include <begin_vertex>
-      textile=position;
-      #ifdef USE_MAP
-        float flutter=smoothstep(.25,.92,-position.y);
-        float breeze=sin(time*2.9+position.y*8.+position.x*5.);
-        transformed.x+=flutter*(.026*breeze+.017*sin(time*1.77+position.y*4.));
-        transformed.z+=flutter*(.016*sin(time*3.15+position.x*10.)+.025);
-      #endif`,
-      )
+      'varying vec3 textile;\n' +
+      s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n textile=position;')
     s.fragmentShader =
       'varying vec3 textile;\n' +
       s.fragmentShader.replace(
@@ -448,7 +421,7 @@ function bake(parent) {
   for (const material of [mat, silkMat, renMat]) {
     let gs = []
     for (let child of [...parent.children])
-      if (child.material === material) {
+      if (child.material === material && !child.userData.flexible) {
         child.updateMatrix()
         let g = child.geometry.index ? child.geometry.toNonIndexed() : child.geometry
         g.applyMatrix4(child.matrix)
@@ -705,6 +678,11 @@ export function makeYuna(style = 0) {
     arms = [],
     tails = [],
     wings = []
+  const fabric = !style || male ? wardrobe(body, chest, legs) : null
+  function dress(kind, side, parent, tile, geometry) {
+    const panel = drape(parent, tile, geometry)
+    fabric?.attach(panel, kind, side)
+  }
   for (let i of [-1, 1]) {
     if (!male) {
       if (style !== 1) {
@@ -722,7 +700,9 @@ export function makeYuna(style = 0) {
             ]
           }),
         )
-        tails.push(ribbon(head, i, 0.031, 0.622, 0.143, i * 0.066, 0.174, 0.176))
+        const stream = ribbon(head, i, 0.031, 0.622, 0.143, i * 0.066, 0.174, 0.176)
+        if (fabric) fabric.attach(stream.children[0], 'ribbon', i)
+        else tails.push(stream)
       } else oval(head, hair, i * 0.129, 0.092, 0.088, 0.091, 0.094, 0.09)
     }
     const leg = group(body, 0.087 * i, 0, 0),
@@ -907,10 +887,12 @@ export function makeYuna(style = 0) {
         )
       }
     }
-    drape(
+    dress(
+      'sleeve',
+      i,
       elbow,
       main,
-      grid(48, 28, (u, t) => {
+      grid(36, 16, (u, t) => {
         const a = tau * u,
           fold = cos(a * 9 + t * 2),
           r = 0.048 + (male ? 0.016 : 0.083) * t ** 1.6 + 0.004 * t * fold
@@ -936,13 +918,15 @@ export function makeYuna(style = 0) {
   }
   const skirt = group(body)
   // Wrap skirt, split side panels and an independently moving embroidered train.
-  drape(
+  dress(
+    'wrap',
+    0,
     skirt,
     male ? 7 : 2,
-    grid(100, 28, (u, t) => {
+    grid(80, 16, (u, t) => {
       let a = tau * u,
         fold = cos(16 * a + 0.6 * t) * (male ? 0.14 : 1),
-        r = 0.149 + 0.047 * Math.sin(t * 1.65) + (male ? 0.019 : 0.086) * t ** 2 + 0.012 * fold * t
+        r = 0.149 + 0.037 * Math.sin(t * 1.65) + (male ? 0.013 : 0.054) * t ** 2 + 0.012 * fold * t
       return [
         sin(a) * r,
         0.094 - (male ? 0.176 : style === 1 ? 0.56 : style === 2 ? 0.32 : 0.383) * t + 0.008 * fold * t,
@@ -952,13 +936,15 @@ export function makeYuna(style = 0) {
     }),
   )
   for (let i of [-1, 1]) {
-    drape(
+    dress(
+      'train',
+      i,
       skirt,
       main,
-      grid(56, 42, (u, t) => {
+      grid(44, 26, (u, t) => {
         let a = i * (0.006 + u * (3.14 - (male ? 1.22 : 0.74) * t) + 0.07 * t),
           fold = cos(a * 11 + t),
-          r = 0.159 + 0.069 * Math.sin(t * 1.65) + 0.132 * t + 0.014 * fold * t
+          r = 0.162 + 0.082 * Math.sin(t * 1.65) + 0.132 * t + 0.014 * fold * t
         return [
           sin(a) * r,
           0.089 -
@@ -972,10 +958,12 @@ export function makeYuna(style = 0) {
       }),
     )
     const stole = group(body, i * 0.132, 0.144, 0.07)
-    drape(
+    dress(
+      'sash',
+      i,
       stole,
       male ? 7 : 0,
-      grid(18, 30, (u, t) => {
+      grid(12, 20, (u, t) => {
         let w = (u - 0.5) * (0.043 + 0.048 * t)
         return [
           i * (0.215 * t + 0.041 * sin(t * 5)) + w,
@@ -985,7 +973,7 @@ export function makeYuna(style = 0) {
         ]
       }),
     )
-    tails.push(stole)
+    if (!fabric) tails.push(stole)
   }
   if (male) {
     // Asymmetric shoulder mantle, pinned at the collar.
@@ -1004,21 +992,22 @@ export function makeYuna(style = 0) {
       0.46,
     )
     blossomPin(chest, -0.174, 0.401, -0.094)
-    const cape = group(chest, 0, 0.435, 0.123)
-    drape(
+    const cape = group(chest, 0, 0.435, 0.113)
+    dress(
+      'cape',
+      0,
       cape,
       6,
-      grid(54, 50, (u, t) => {
+      grid(36, 30, (u, t) => {
         let fold = cos(u * 28 + t * 3)
         return [
-          (u - 0.5) * (0.369 + 0.14 * t) + 0.033 * t,
+          (u - 0.5) * (0.245 + 0.255 * t) + 0.033 * t,
           -t * (0.866 + 0.08 * u + 0.093 * sin(pi * u)),
-          0.021 + 0.014 * fold + t * 0.287 + 0.03 * sin(t * pi),
+          0.005 + 0.005 * fold + Math.max(0, t - 0.22) ** 2 * 0.44,
           col(0xffffff).multiplyScalar(0.87 + 0.13 * fold),
         ]
       }),
     )
-    tails.push(cape)
   } else {
     for (let i of [-1, 1]) oval(chest, wine, i * 0.078, 0.135, 0.121, 0.096, 0.049, 0.041, 0.37 * i)
     jewel(chest, 0, 0.136, 0.174, 0.036)
@@ -1104,8 +1093,12 @@ export function makeYuna(style = 0) {
       }
     })
   }
-  const mount = group(chest, 0, 0.314, 0.116)
-  oval(mount, 0x182137, 0, 0, 0.008, 0.133, 0.081, 0.057)
+  const mount = group(chest, 0, 0.314, 0.165)
+  oval(mount, 0x182137, 0, 0, 0.008, 0.192, 0.081, 0.041)
+  for (const side of [-1, 1]) {
+    oval(mount, shade, side * 0.165, -0.012, 0.009, 0.05, 0.045, 0.044)
+    oval(mount, gold, side * 0.167, -0.012, 0.043, 0.038, 0.035, 0.014)
+  }
   for (let i of [-1, 1]) {
     cord(
       mount,
@@ -1200,9 +1193,11 @@ export function makeYuna(style = 0) {
         -0.073 * (1 - run) + stride * 0.12 + 0.1 * sin(t * 1.17) * (1 - run) + 0.27 * bank
       head.rotation.x =
         0.137 * run + 0.34 * wingSpread + 0.13 * compression + 0.19 * rise + 0.023 * sin(t * 1.8)
-      skirt.rotation.x = -0.17 * run
-      skirt.scale.z = 1 + 0.57 * run + 0.36 * air
-      skirt.rotation.z = 0.024 * sin(t * 2.6) + 0.036 * stride - 0.084 * bank
+      if (!fabric) {
+        skirt.rotation.x = -0.17 * run
+        skirt.scale.z = 1 + 0.57 * run + 0.36 * air
+        skirt.rotation.z = 0.024 * sin(t * 2.6) + 0.036 * stride - 0.084 * bank
+      }
       for (const [leg, knee, i, ankle] of legs) {
         // Solve the hip and knee toward a planted ankle, then lift the heel
         // on the return stroke. Each leg is half a cycle out of phase.
@@ -1250,7 +1245,7 @@ export function makeYuna(style = 0) {
               ? 1.19 + 0.071 * sin(2.63 * t + i * 0.23) - i * 0.21 * bank
               : jump
                 ? 0.72 + 0.17 * rise * i
-                : 0.164 + 0.034 * sin(t * 1.67 + i) + 0.074 * run + 0.25 * compression),
+                : (male ? 0.208 : 0.297) + 0.03 * sin(t * 1.67 + i) + 0.104 * run + 0.25 * compression),
           1 - Math.exp(-dt * 14),
         )
         a.rotation.x = lerp(
@@ -1316,6 +1311,7 @@ export function makeYuna(style = 0) {
       }
       gestures.step(dt, speed > 0.38 || jump || swim || glide, swim && submerged < 0.1 && speed < 0.38)
       express(dt, t, run, dash, wingSpread, bank, compression, rise, gestures, swim)
+      fabric?.step(t, dt, speed, wingSpread, bank, vertical, submerged)
       hairFlow.step(
         t,
         dt,
@@ -1327,14 +1323,14 @@ export function makeYuna(style = 0) {
         submerged,
       )
       mount.visible = wingSpread > 0.035
-      mount.scale.setScalar(wingSpread)
+      mount.scale.set(1, wingSpread, wingSpread)
       for (let [w, i] of wings) {
         w.visible = wingSpread > 0.035
-        w.scale.set(wingSpread, Math.sqrt(wingSpread), Math.sqrt(wingSpread))
+        w.scale.set(Math.sqrt(wingSpread), Math.sqrt(wingSpread), wingSpread)
         w.rotation.z =
           i * (0.09 + 0.093 * sin(t * 2.63) + 0.038 * sin(t * 4.81) + 0.33 * (1 - wingSpread)) -
           0.14 * bank
-        w.rotation.y = -i * (0.075 + 0.045 * cos(t * 2.63) + 0.44 * (1 - wingSpread))
+        w.rotation.y = i * (0.035 + 0.042 * cos(t * 2.63) + 0.14 * (1 - wingSpread))
       }
     },
   }

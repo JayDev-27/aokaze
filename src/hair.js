@@ -9,12 +9,14 @@ export function hairMotion(male) {
   const pins = Array.from({ length: segments + 1 }, () => v())
   const joints = Array.from({ length: segments }, () => ({ pitch: 0.19, roll: 0, dp: 0, dr: 0 }))
   const breeze = new T.Vector4()
+  const clearance = { value: 0 }
   let wind = 0,
     side = 0
   function step(t, dt, speed, flight, turn, bob, tilt, water) {
     const moving = sat(speed / 9)
     const flow = Math.max(moving, flight)
     if (dt <= 0) return
+    clearance.value = sat(flight * 30)
     const count = Math.max(1, Math.ceil(Math.min(0.1, dt) * 90))
     const h = Math.min(0.1, dt) / count
     for (let n = 0; n < count; n++) {
@@ -45,7 +47,7 @@ export function hairMotion(male) {
     breeze.set(t, wind, side, bob)
   }
   step(0, 1 / 120, 0, 0, 0, 0, 0, 0)
-  return { step, pins, breeze, length }
+  return { step, pins, breeze, length, clearance }
 }
 
 const vertex = `
@@ -54,6 +56,8 @@ attribute vec3 fibre;
 uniform vec3 chain[${segments + 1}];
 uniform vec4 breeze;
 uniform vec3 grip;
+uniform mat4 headPose;
+uniform float clearance;
 uniform float segmentLength;
 varying vec3 hairTangent;
 varying vec3 comb;
@@ -96,7 +100,28 @@ vec3 groom(vec3 p,inout vec3 axis,inout vec3 surface){
    p.z+=free*wind*(.008+.20*fall)+free*.004*wave;
    p.y+=lift*.087+free*.007*breeze.w;
  }
- return p;
+ // The shader animates the finest strands, so do the final clearance
+ // check here, after all the offsets. Work in chest space through turns.
+ vec3 q=(headPose*vec4(p,1.)).xyz;
+ if(abs(strand.z)>.5){
+   float tail=1.-smoothstep(.505,.595,q.y);
+   // The mount and the shoulder blades sit behind the collar.
+   float socket=1.-smoothstep(.085,.19,abs(q.y-.314));
+   float depth=.19+.095*clearance*socket+.28*max(0.,.26-q.y);
+   q.z+=tail*max(0.,depth-q.z);
+   // Softly gather the trailing locks between the moving wing roots.
+   float width=.129+.335*max(0.,q.z-.14);
+   float spread=abs(q.x)/width;
+   float x=width*spread*pow(1.+pow(spread,6.),-1./6.);
+   q.x=mix(q.x,sign(q.x)*x,clearance*(1.-smoothstep(.57,.65,q.y)));
+ }else{
+   // Slide side locks over the front of each shoulder.
+   float fall=1.-smoothstep(.491,.545,q.y);
+   float front=.115+.043*(1.-smoothstep(.06,.15,abs(q.x)));
+   q.z-=fall*max(0.,q.z+front);
+ }
+ vec3 delta=q-headPose[3].xyz;
+ return transpose(mat3(headPose))*delta/dot(headPose[0].xyz,headPose[0].xyz);
 }
 `
 
@@ -105,11 +130,13 @@ varying vec3 hairTangent;
 varying vec3 comb;
 uniform float raven;
 `
-function silkHair(motion, male, midnight) {
+function silkHair(motion, male, midnight, head) {
   const material = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })
   material.name = 'Strands'
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
+      headPose: { value: head.matrix },
+      clearance: motion.clearance,
       chain: { value: motion.pins },
       breeze: { value: motion.breeze },
       segmentLength: { value: motion.length },
@@ -180,6 +207,8 @@ export function groom(head, pony, style) {
     off = v()
   function addLock(parent, shade, points, width, depth = width * 0.6) {
     const tail = parent === pony
+    // Keep every vertex of a lock on the same side of the collar.
+    const layer = tail ? 1 : points.at(-1)[2] > 0.035 ? -1 : 0
     const path = new T.CatmullRomCurve3(points.map((row) => v(...row)))
     const rows = tail ? 30 : 17,
       cols = tail ? 10 : 8
@@ -209,7 +238,7 @@ export function groom(head, pony, style) {
         axis.push(direction.x, direction.y, direction.z)
         color.push(base.r * lum, base.g * lum, base.b * lum)
         uv.push(u, t)
-        attr.push(phase, flex, Number(tail))
+        attr.push(phase, flex, layer)
         if (j && connect) index.push(k - stride - 1, k, k - stride, k - stride - 1, k - 1, k)
       }
       for (let i = 0; i <= cols; i++) {
@@ -267,7 +296,7 @@ export function groom(head, pony, style) {
     geo.setIndex(index)
     geo.computeBoundingSphere()
     geo.boundingSphere.radius += 1.4
-    const hair = mesh(geo, silkHair(motion, male, male || style === 1), head)
+    const hair = mesh(geo, silkHair(motion, male, male || style === 1, head), head)
     hair.name = 'Hair'
     hair.userData.filaments = filaments
     return motion

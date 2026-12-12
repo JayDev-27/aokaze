@@ -44,7 +44,7 @@ plume.onBeforeCompile = (s) => {
     )
 }
 export function wing(parent, i, male) {
-  const pivot = group(parent, i * 0.061, 0.325, 0.081)
+  const pivot = group(parent, i * 0.18, 0.325, 0.18)
   const feathers = []
   const ivory = male ? 0xa8f5ff : 0xfffaf4,
     core = male ? 0x1a4272 : 0xe9b9a4,
@@ -124,7 +124,17 @@ export function wing(parent, i, male) {
       }),
     )
   }
-  mesh(mergeGeometries(feathers), plume, pivot)
+  // Sweep the inner vanes outwards with depth. This leaves a tapered
+  // passage above the spine even when a bank lowers one shoulder.
+  const fan = mergeGeometries(feathers)
+  const pos = fan.attributes.position
+  for (let j = 0; j < pos.count; j++) {
+    const depth = Math.max(0, pos.getZ(j))
+    pos.setX(j, pos.getX(j) + i * (0.024 + 0.57 * depth))
+  }
+  fan.computeVertexNormals()
+  mesh(fan, plume, pivot)
+  pivot.name = 'Wing'
   pivot.visible = false
   return pivot
 }
