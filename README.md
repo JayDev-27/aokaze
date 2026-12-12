@@ -5,6 +5,7 @@
   <p>
     <a href="https://aokaze.brawlverse-rooms.workers.dev/"><img src="https://img.shields.io/badge/PLAY%20NOW-Cloudflare-147d83?style=flat-square" alt="Play now on Cloudflare"></a>
     <img src="https://img.shields.io/badge/Three.js-WebGL%202-147d83?style=flat-square" alt="Three.js and WebGL 2">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-147d83?style=flat-square" alt="MIT License"></a>
     <img src="https://img.shields.io/badge/Desktop-Touch-147d83?style=flat-square" alt="Desktop and touch controls">
   </p>
   <p>
@@ -97,6 +98,10 @@ npm run dev
 Three.js builds the terrain from a seed. Grass tiles follow the player, vegetation is batched by region and the seabed forms around the swimmer. **Ultra** is the default. Choose **Adaptive** to balance sharpness with frame rate or **Battery saver** for lighter rendering. The game remembers your choice in this browser.
 
 The [art notes](art.md) describe the character textures and sky. The [trailer project](trailer/) includes the camera paths, title sequences and original instrumental score.
+
+## License
+
+Aokaze is available under the [MIT License](LICENSE). Copyright © 2026 Jatin Pandey.
 
 ## Credits
 

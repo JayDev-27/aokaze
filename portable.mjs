@@ -2,7 +2,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 const read = (p) => readFileSync(p, 'utf8')
 const picture = (p) => 'data:image/jpeg;base64,' + readFileSync('public/' + p).toString('base64')
 const license =
+  read('LICENSE') +
+  '\nThree.js\n' +
   read('node_modules/three/LICENSE') + '\nAbyssal Garden\n' + read('public/abyssal-garden-LICENSE.txt')
+writeFileSync('dist/LICENSE.txt', read('LICENSE'))
 let html = read('dist/index.html')
   .replace(/(poster|src)="(\/assets\/[^"]+\.(jpg|mp4))"/g, (_, attr, path, ext) => {
     const type = ext === 'mp4' ? 'video/mp4' : 'image/jpeg'
