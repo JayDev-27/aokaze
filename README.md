@@ -9,6 +9,7 @@
   </p>
   <p>
     <a href="https://aokaze.brawlverse-rooms.workers.dev/"><strong>Play in your browser ↗</strong></a> ·
+    <a href="#on-mobile">Mobile views</a> ·
     <a href="GUIDE.md">Player guide</a> ·
     <a href="#run-locally">Run locally</a> ·
     <a href="trailer/README.md">Making the trailer</a>
@@ -38,6 +39,21 @@ Start on the shrine trail as **Yuna** or **Ren**. Collect five gold wind sigils 
   </tr>
 </table>
 
+## On mobile
+
+Play in landscape. Move with your left thumb and swipe with your right to look around. Release the stick and pinch on the right to zoom. Tap **Pause → Controls → Reset camera** to return to the usual view.
+
+<table>
+  <tr>
+    <td width="50%"><a href="assets/mobile-trail.jpg"><img src="assets/mobile-trail.jpg" width="100%" alt="Yuna on the shrine trail with a joystick on the left and sprint and jump buttons on the right"></a><br><strong>Shrine Trail</strong> · Tap the portrait to switch characters.</td>
+    <td width="50%"><a href="assets/mobile-grove.jpg"><img src="assets/mobile-grove.jpg" width="100%" alt="Landscape phone view of Yuna under the giant cherry tree with a chest beside the lanterns"></a><br><strong>Cherry Grove</strong> · Look for treasure beneath the blossoms.</td>
+  </tr>
+  <tr>
+    <td><a href="assets/mobile-map.jpg"><img src="assets/mobile-map.jpg" width="100%" alt="Island map with numbered regions and touch-friendly fast travel destinations"></a><br><strong>World map</strong> · Tap the minimap to choose a destination.</td>
+    <td><a href="assets/mobile-settings.jpg"><img src="assets/mobile-settings.jpg" width="100%" alt="Mobile pause menu with graphics, time, weather, sound and fullscreen settings"></a><br><strong>Settings</strong> · Try switching the weather to snow at the lake.</td>
+  </tr>
+</table>
+
 ## Controls
 
 | Action | Desktop | Touch |
@@ -51,7 +67,7 @@ Start on the shrine trail as **Yuna** or **Ren**. Collect five gold wind sigils 
 | Change character | **C** | Portrait |
 | Fullscreen | **V** | Fullscreen icon where supported |
 
-Choose **Pause → Controls → Camera** for free look, then click the scene. Hold **Alt** or **Option** to use the cursor. On a phone, play in landscape. Progress saves in the current browser when storage is available.
+Choose **Pause → Controls → Camera** for free look, then click the scene. Hold **Alt** or **Option** to use the cursor. Progress saves in the current browser when storage is available.
 
 See the [player guide](GUIDE.md) for the [eight mountain biomes](GUIDE.md#mountain-ring), photo mode, emotes and hidden treasures.
 
